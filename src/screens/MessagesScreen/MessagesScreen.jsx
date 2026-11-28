@@ -227,6 +227,8 @@ export default function MessagesScreen() {
             <div className='messages-search'>
               <Search size={15} className='messages-search__icon' />
               <input
+                id='messages-user-search'
+                name='messages_user_search'
                 type='search'
                 className='messages-search__input'
                 placeholder='Buscar usuario para chatear...'

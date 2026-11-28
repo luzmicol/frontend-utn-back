@@ -898,6 +898,8 @@ export default function ExploreScreen() {
           <div className='explore-search'>
             <Search size={16} className='explore-search__icon' aria-hidden='true' />
             <input
+              id='explore-people-search'
+              name='explore_people_search'
               type='search'
               className='explore-search__input'
               placeholder='Buscar personas por nombre o @usuario...'
@@ -960,6 +962,8 @@ export default function ExploreScreen() {
           <div className='explore-search'>
             <Search size={16} className='explore-search__icon' aria-hidden='true' />
             <input
+              id='explore-communities-search'
+              name='explore_communities_search'
               type='search'
               className='explore-search__input'
               placeholder='Buscar comunidades...'

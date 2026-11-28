@@ -366,6 +366,8 @@ export default function PostCard({
       {isEditing ? (
         <form className='post-card__edit-form' onSubmit={handleSaveEdit}>
           <MentionTextarea
+            id={`post-edit-content-${post._id}`}
+            name='edit_post_content'
             textareaRef={editTextareaRef}
             className='post-card__edit-textarea'
             value={editContent}
@@ -399,6 +401,8 @@ export default function PostCard({
               <ImagePlus size={14} />
               <span>{editPreviewUrl || (!removeImagePending && post.imagen_url) ? 'Cambiar imagen' : 'Agregar imagen'}</span>
               <input
+                id={`post-edit-image-${post._id}`}
+                name='edit_post_image'
                 type='file'
                 accept='image/jpeg,image/png,image/webp'
                 onChange={handleEditImageChange}
@@ -490,6 +494,8 @@ export default function PostCard({
                   src={post.imagen_url}
                   alt='Imagen de la publicacion'
                   className='post-card__image'
+                  width={post.imagen_width > 0 ? post.imagen_width : undefined}
+                  height={post.imagen_height > 0 ? post.imagen_height : undefined}
                   loading='lazy'
                   decoding='async'
                   onError={() => setFailedImageUrl(post.imagen_url)}

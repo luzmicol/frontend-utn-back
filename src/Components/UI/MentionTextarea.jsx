@@ -21,6 +21,8 @@ function getActiveMention(text, cursorPos) {
 }
 
 export default function MentionTextarea({
+  id,
+  name,
   value,
   onChange,
   textareaRef: externalRef,
@@ -138,6 +140,8 @@ export default function MentionTextarea({
   return (
     <div className='mention-textarea'>
       <textarea
+        id={id}
+        name={name}
         ref={ref}
         className={className}
         placeholder={placeholder}

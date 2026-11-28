@@ -728,6 +728,8 @@ export default function ProfileScreen() {
                       <Camera size={15} />
                       <span>{selectedFile ? 'Cambiar foto' : 'Seleccionar foto'}</span>
                       <input
+                        id='edit-profile-avatar'
+                        name='profile_avatar'
                         type='file'
                         accept='image/jpeg,image/png,image/webp'
                         onChange={handleFileChange}

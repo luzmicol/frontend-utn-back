@@ -528,6 +528,8 @@ export default function CommunityDetailScreen() {
             {isOwner && editingImage && (
               <div className='community-image-editor'>
                 <input
+                  id='community-detail-image'
+                  name='community_image'
                   ref={fileInputRef}
                   type='file'
                   accept='image/jpeg,image/png,image/webp'

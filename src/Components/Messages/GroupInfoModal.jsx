@@ -200,10 +200,20 @@ export default function GroupInfoModal({ conversation, onClose, onGroupUpdated, 
                 <Users size={22} />
               )}
               <span className='group-modal__avatar-cam'><Camera size={12} /></span>
-              <input type='file' accept='image/jpeg,image/png,image/webp' onChange={handleImageChange} disabled={savingInfo} hidden />
+              <input
+                id='group-info-avatar'
+                name='group_info_avatar'
+                type='file'
+                accept='image/jpeg,image/png,image/webp'
+                onChange={handleImageChange}
+                disabled={savingInfo}
+                hidden
+              />
             </label>
 
             <input
+              id='group-info-name'
+              name='group_info_name'
               type='text'
               className='group-modal__input'
               value={nombre}
@@ -224,6 +234,8 @@ export default function GroupInfoModal({ conversation, onClose, onGroupUpdated, 
           {canManageParticipants && (
             <div className='group-modal__add-section'>
               <input
+                id='group-info-add-participant'
+                name='group_info_add_participant'
                 type='text'
                 className='group-modal__input'
                 placeholder='Agregar participante por nombre o @username...'

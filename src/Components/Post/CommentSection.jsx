@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Send, Trash2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -30,6 +30,7 @@ export default function CommentSection({ postId, onCountChange }) {
   const [error, setError] = useState(null)
   const [retryTick, setRetryTick] = useState(0)
 
+  const commentFieldId = useId()
   const [contenido, setContenido] = useState('')
   const commentTextareaRef = useRef(null)
   const onCountChangeRef = useRef(onCountChange)
@@ -195,6 +196,8 @@ export default function CommentSection({ postId, onCountChange }) {
 
       <form className='comment-form' onSubmit={handleSubmit}>
         <MentionTextarea
+          id={commentFieldId}
+          name='comment_content'
           textareaRef={commentTextareaRef}
           className='comment-form__input'
           placeholder='Escribi un comentario...'

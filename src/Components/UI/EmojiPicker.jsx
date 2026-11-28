@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Search, Smile } from 'lucide-react'
 import './EmojiPicker.css'
 
@@ -197,6 +197,7 @@ export default function EmojiPicker({
   placement = 'top',
   align = 'left'
 }) {
+  const searchInputId = useId()
   const [open, setOpen] = useState(false)
   const [activeCategory, setActiveCategory] = useState('smileys')
   const [search, setSearch] = useState('')
@@ -282,6 +283,8 @@ export default function EmojiPicker({
           <div className='emoji-picker__search-wrap'>
             <Search size={14} className='emoji-picker__search-icon' aria-hidden='true' />
             <input
+              id={searchInputId}
+              name='emoji_search'
               type='text'
               className='emoji-picker__search'
               placeholder='Buscar emoji...'

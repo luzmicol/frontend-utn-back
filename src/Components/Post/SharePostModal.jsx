@@ -180,6 +180,8 @@ export default function SharePostModal({ post, onClose }) {
         <div className='share-modal__search-wrap'>
           <Search size={15} className='share-modal__search-icon' aria-hidden='true' />
           <input
+            id='share-post-search'
+            name='share_post_search'
             type='text'
             className='share-modal__search'
             placeholder='Buscar usuarios por nombre o @username...'
@@ -257,6 +259,8 @@ export default function SharePostModal({ post, onClose }) {
 
         <form className='share-modal__footer' onSubmit={handleShare}>
           <input
+            id='share-post-note'
+            name='share_post_note'
             type='text'
             className='share-modal__note'
             placeholder='Agregar un mensaje opcional...'

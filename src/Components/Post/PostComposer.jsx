@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ImagePlus, Send, X } from 'lucide-react'
 import { createPost } from '../../services/postService'
 import { preparePostImageFile } from '../../utils/imageOptimizer'
@@ -20,6 +20,7 @@ export default function PostComposer({
 }) {
   const textareaRef = useRef(null)
   const fileInputRef = useRef(null)
+  const fieldId = useId()
   const [contenido, setContenido] = useState('')
   const [selectedFile, setSelectedFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
@@ -103,6 +104,8 @@ export default function PostComposer({
   return (
     <form className='post-composer' onSubmit={handleSubmit}>
       <MentionTextarea
+        id={`${fieldId}-content`}
+        name='post_content'
         textareaRef={textareaRef}
         className='post-composer__textarea'
         placeholder={placeholder}
@@ -139,6 +142,8 @@ export default function PostComposer({
             <ImagePlus size={16} strokeWidth={2} />
             <span>{selectedFile ? 'Cambiar imagen' : 'Imagen'}</span>
             <input
+              id={`${fieldId}-image`}
+              name='post_image'
               ref={fileInputRef}
               type='file'
               accept='image/jpeg,image/png,image/webp'

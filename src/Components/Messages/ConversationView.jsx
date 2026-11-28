@@ -1107,6 +1107,8 @@ export default function ConversationView({
           }}
         />
         <textarea
+          id='chat-message-input'
+          name='chat_message'
           ref={inputRef}
           className='chat-view__input'
           placeholder='Escribi un mensaje...'

@@ -148,6 +148,8 @@ export default function CommunitiesScreen() {
         <div className='communities-search'>
           <Search size={16} className='communities-search__icon' />
           <input
+            id='communities-search'
+            name='communities_search'
             type='search'
             className='communities-search__input'
             placeholder='Buscar por nombre...'

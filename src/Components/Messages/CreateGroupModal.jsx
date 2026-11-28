@@ -117,10 +117,20 @@ export default function CreateGroupModal({ onClose, onGroupCreated }) {
                 <Users size={22} />
               )}
               <span className='group-modal__avatar-cam'><Camera size={12} /></span>
-              <input type='file' accept='image/jpeg,image/png,image/webp' onChange={handleFileChange} disabled={creating} hidden />
+              <input
+                id='create-group-avatar'
+                name='create_group_avatar'
+                type='file'
+                accept='image/jpeg,image/png,image/webp'
+                onChange={handleFileChange}
+                disabled={creating}
+                hidden
+              />
             </label>
 
             <input
+              id='create-group-name'
+              name='create_group_name'
               type='text'
               className='group-modal__input'
               placeholder='Nombre del grupo (max. 60 caracteres)'
@@ -135,6 +145,8 @@ export default function CreateGroupModal({ onClose, onGroupCreated }) {
           <div className='group-modal__search-wrap'>
             <Search size={14} className='group-modal__search-icon' />
             <input
+              id='create-group-participants-search'
+              name='create_group_participants_search'
               type='text'
               className='group-modal__input group-modal__input--search'
               placeholder='Buscar participantes (minimo 2)...'

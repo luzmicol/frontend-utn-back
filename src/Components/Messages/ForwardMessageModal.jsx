@@ -165,6 +165,8 @@ export default function ForwardMessageModal({ message, onClose, onForwarded }) {
           <div className='group-modal__search-wrap'>
             <Search size={14} className='group-modal__search-icon' />
             <input
+              id='forward-message-search'
+              name='forward_message_search'
               type='text'
               className='group-modal__input group-modal__input--search'
               placeholder='Buscar conversaciones o grupos...'
