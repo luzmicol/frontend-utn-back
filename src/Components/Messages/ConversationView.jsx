@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
 import { invalidateCache } from '../../utils/memoryCache'
+import { getAuthToken } from '../../services/apiClient'
 import {
   acceptConversationRequest,
   clearActiveConversation,
@@ -533,6 +534,7 @@ export default function ConversationView({
     }
 
     const sendClear = () => {
+      if (!getAuthToken()) return
       clearActiveConversation({ conversation_id: conversationId, keepalive: true }).catch(() => {
         // Silencioso
       })

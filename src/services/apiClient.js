@@ -39,6 +39,28 @@ export function isAuthTokenExpired(token) {
     }
 }
 
+function getNonJsonErrorMessage(status) {
+    if (status === 413) {
+        return 'Las imágenes seleccionadas superan el tamaño máximo permitido por el servidor. Probá con menos fotos o imágenes más livianas.'
+    }
+    if (status === 415) {
+        return 'Formato de archivo no soportado por el servidor.'
+    }
+    if (status === 401) {
+        return 'Tu sesión expiró. Volvé a iniciar sesión.'
+    }
+    if (status === 403) {
+        return 'No tenés permisos para realizar esta acción.'
+    }
+    if (status === 404) {
+        return 'El recurso solicitado no fue encontrado.'
+    }
+    if (status >= 500) {
+        return `El servidor encontró un error al procesar la solicitud (HTTP ${status}).`
+    }
+    return `La solicitud no pudo completarse (HTTP ${status}).`
+}
+
 async function readResponseBody(response_http) {
     const content_type = response_http.headers.get('content-type') || ''
 
@@ -46,7 +68,7 @@ async function readResponseBody(response_http) {
         return {
             ok: false,
             status: response_http.status,
-            message: 'No se pudo conectar con el servidor. Probá de nuevo en unos minutos.'
+            message: getNonJsonErrorMessage(response_http.status)
         }
     }
 
@@ -77,9 +99,13 @@ export async function apiRequest(endpoint, { method = 'GET', body, headers = {},
 
     if (auth) {
         const token = getAuthToken()
-        if (token) {
-            request_headers['Authorization'] = `Bearer ${token}`
+        if (!token) {
+            const auth_error = new Error('Tu sesión no está activa. Iniciá sesión nuevamente.')
+            auth_error.status = 401
+            auth_error.code = 'NO_AUTH_TOKEN'
+            throw auth_error
         }
+        request_headers['Authorization'] = `Bearer ${token}`
     }
 
     let response_http

@@ -118,8 +118,8 @@ export async function prepareAvatarFile(file) {
 const POST_MAX_ORIGINAL_BYTES = 15 * 1024 * 1024 // 15 MB antes de optimizar en el navegador
 const POST_DIMENSION_STEPS = [1200, 960, 800]
 const POST_QUALITY_STEPS = [0.82, 0.72, 0.62, 0.5, 0.4, 0.32]
-const POST_TARGET_BYTES = 300 * 1024
-const POST_MAX_FINAL_BYTES = 1.5 * 1024 * 1024 // 1.5 MB final enviado al backend (limite backend: 5 MB)
+const POST_TARGET_BYTES = 260 * 1024
+const POST_MAX_FINAL_BYTES = 750 * 1024 // 750 KB por imagen (5 imagenes <= 3.75 MB < limite 4.5 MB de Vercel)
 
 export async function preparePostImageFile(file) {
   if (!file) {
