@@ -94,11 +94,34 @@ function LoginScreen() {
         >
           <div className='login-intro__mark'>
             <div className='login-intro__glow' />
-            <img
-              src='/loop-primary-logo.png'
-              alt='LOOP'
-              className='login-intro__img'
-            />
+            <svg
+              className='login-intro__svg'
+              viewBox='0 0 301 138'
+              xmlns='http://www.w3.org/2000/svg'
+              aria-hidden='true'
+            >
+              <defs>
+                <mask id='loop-login-trace-mask'>
+                  <path
+                    className='login-intro__mask-path'
+                    d='M 78 24 C 36 24, 18 46, 18 69 C 18 92, 36 114, 78 114 C 120 114, 141 69, 150.5 69 C 160 69, 181 24, 223 24 C 265 24, 283 46, 283 69 C 283 92, 265 114, 223 114 C 181 114, 160 69, 150.5 69 C 141 69, 120 24, 78 24 Z'
+                  />
+                </mask>
+              </defs>
+              <image
+                href='/loop-primary-logo.png'
+                width='301'
+                height='138'
+                className='login-intro__img-ghost'
+              />
+              <image
+                href='/loop-primary-logo.png'
+                width='301'
+                height='138'
+                mask='url(#loop-login-trace-mask)'
+                className='login-intro__img'
+              />
+            </svg>
           </div>
         </div>
       )}

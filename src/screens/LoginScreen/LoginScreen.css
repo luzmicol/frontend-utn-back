@@ -48,14 +48,33 @@
   animation: loginGlowPulse 0.72s ease-out forwards;
 }
 
-.login-intro__img {
+.login-intro__svg {
   position: relative;
   display: block;
-  width: 96px;
+  width: 112px;
   height: auto;
   max-width: 100%;
-  object-fit: contain;
+  overflow: visible;
   filter: drop-shadow(0 6px 20px rgba(139, 92, 246, 0.35));
+}
+
+.login-intro__img-ghost {
+  opacity: 0.14;
+}
+
+.login-intro__mask-path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 44;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 760;
+  stroke-dashoffset: 760;
+  animation: loginInfinityTraceOnce 0.64s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.login-intro__mask-path--loop {
+  animation: loginInfinityTraceLoop 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .login-screen__content {
@@ -81,12 +100,27 @@
   }
 }
 
-@keyframes loginInfinityDraw {
+@keyframes loginInfinityTraceOnce {
   0% {
-    stroke-dashoffset: 220;
+    stroke-dashoffset: 760;
   }
   100% {
     stroke-dashoffset: 0;
+  }
+}
+
+@keyframes loginInfinityTraceLoop {
+  0% {
+    stroke-dashoffset: 760;
+  }
+  55% {
+    stroke-dashoffset: 0;
+  }
+  75% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -760;
   }
 }
 
@@ -109,13 +143,13 @@
   .login-intro,
   .login-intro__mark,
   .login-intro__glow,
-  .login-intro__path,
+  .login-intro__mask-path,
   .login-screen__content {
     animation: none;
     transition: none;
   }
 
-  .login-intro__path {
+  .login-intro__mask-path {
     stroke-dashoffset: 0;
   }
 
