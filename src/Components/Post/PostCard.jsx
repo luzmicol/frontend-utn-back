@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Pencil, Trash2, Users, Check, X, MessageCircle, Repeat2, ImagePlus, ImageOff, Send, MoreHorizontal, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { usePostViewer } from '../../context/PostViewerContext'
-import { updatePost, deletePost } from '../../services/postService'
+import { updatePost, deletePost, uploadPostImage } from '../../services/postService'
 import { preparePostImageFile } from '../../utils/imageOptimizer'
 import Alert from '../Alert/Alert'
 import Avatar from '../UI/Avatar'
@@ -273,13 +273,36 @@ export default function PostCard({
     try {
       setActionLoading(true)
       setActionError(null)
-      const optimizedFiles = []
-      for (const item of editNewImages) {
-        optimizedFiles.push(await preparePostImageFile(item.file))
+      const uploadedImages = []
+      for (let i = 0; i < editNewImages.length; i++) {
+        const item = editNewImages[i]
+        if (item.uploaded) {
+          uploadedImages.push(item.uploaded)
+          continue
+        }
+        try {
+          const optimized = await preparePostImageFile(item.file)
+          const uploadRes = await uploadPostImage(optimized)
+          const uploadedMeta = uploadRes.data?.image
+          if (!uploadedMeta?.url) {
+            throw new Error('No se recibió la URL de la imagen subida.')
+          }
+          uploadedImages.push(uploadedMeta)
+          setEditNewImages((prev) =>
+            prev.map((entry) =>
+              entry.id === item.id ? { ...entry, uploaded: uploadedMeta } : entry
+            )
+          )
+        } catch (imgErr) {
+          throw new Error(
+            `Error al subir la imagen ${i + 1} de ${editNewImages.length}: ${imgErr.message || 'falló la carga.'}`,
+            { cause: imgErr }
+          )
+        }
       }
 
       const response = await updatePost(post._id, trimmed, {
-        imageFiles: optimizedFiles,
+        uploadedImages,
         keepImageUrls: editKeptImages.map((img) => img.url)
       })
       const updated = response.data?.post

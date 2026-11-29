@@ -758,7 +758,9 @@ export default function ProfileScreen() {
                   </label>
                   <input
                     id='edit-profile-name'
+                    name='profile_name'
                     type='text'
+                    autoComplete='name'
                     className='profile-edit-form__input'
                     value={editName}
                     onChange={(e) => {
@@ -804,7 +806,9 @@ export default function ProfileScreen() {
                     <span className='profile-edit-form__at'>@</span>
                     <input
                       id='edit-profile-username'
+                      name='profile_username'
                       type='text'
+                      autoComplete='username'
                       className='profile-edit-form__input profile-edit-form__input--username'
                       value={editUsername}
                       onChange={(e) => {

@@ -21,7 +21,17 @@ export async function getPostById(post_id) {
   })
 }
 
-export async function createPost(contenido, fk_id_comunidad = null, imageFiles = null) {
+export async function uploadPostImage(imageFile) {
+  const formData = new FormData()
+  formData.append('imagen', imageFile)
+
+  return await apiRequest('/api/posts/upload-image', {
+    method: 'POST',
+    body: formData
+  })
+}
+
+export async function createPost(contenido, fk_id_comunidad = null, imageFiles = null, { uploadedImages = [] } = {}) {
   const files = Array.isArray(imageFiles)
     ? imageFiles.filter(Boolean)
     : imageFiles
@@ -48,6 +58,9 @@ export async function createPost(contenido, fk_id_comunidad = null, imageFiles =
   if (fk_id_comunidad) {
     body.fk_id_comunidad = fk_id_comunidad
   }
+  if (Array.isArray(uploadedImages) && uploadedImages.length > 0) {
+    body.uploaded_images = uploadedImages
+  }
 
   return await apiRequest('/api/posts', {
     method: 'POST',
@@ -58,7 +71,7 @@ export async function createPost(contenido, fk_id_comunidad = null, imageFiles =
 export async function updatePost(
   post_id,
   contenido,
-  { imageFile = null, imageFiles = null, removeImage = false, keepImageUrls = undefined } = {}
+  { imageFile = null, imageFiles = null, uploadedImages = [], removeImage = false, keepImageUrls = undefined } = {}
 ) {
   const files = Array.isArray(imageFiles)
     ? imageFiles.filter(Boolean)
@@ -66,8 +79,9 @@ export async function updatePost(
       ? [imageFile]
       : []
   const hasKeepSpec = Array.isArray(keepImageUrls)
+  const hasPreUploaded = Array.isArray(uploadedImages) && uploadedImages.length > 0
 
-  if (files.length > 0 || removeImage || hasKeepSpec) {
+  if (files.length > 0 || (removeImage && !hasKeepSpec)) {
     const formData = new FormData()
     formData.append('contenido', contenido || '')
     for (const file of files) {
@@ -85,9 +99,17 @@ export async function updatePost(
     })
   }
 
+  const body = { contenido }
+  if (hasKeepSpec) {
+    body.keep_image_urls = keepImageUrls
+  }
+  if (hasPreUploaded) {
+    body.uploaded_images = uploadedImages
+  }
+
   return await apiRequest('/api/posts/' + post_id, {
     method: 'PUT',
-    body: { contenido }
+    body
   })
 }
 

@@ -132,6 +132,7 @@ function LoginScreen() {
               name='email'
               type='email'
               placeholder='Correo electrónico'
+              autoComplete='email'
               value={formState.email}
               onChange={handleFieldChange}
               required
@@ -141,6 +142,7 @@ function LoginScreen() {
               name='password'
               type='password'
               placeholder='Contraseña'
+              autoComplete='current-password'
               value={formState.password}
               onChange={handleFieldChange}
               required

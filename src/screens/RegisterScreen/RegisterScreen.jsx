@@ -61,6 +61,7 @@ function RegisterScreen() {
           name='name'
           type='text'
           placeholder='Nombre'
+          autoComplete='name'
           value={formState.name}
           onChange={handleFieldChange}
           required
@@ -70,6 +71,7 @@ function RegisterScreen() {
           name='email'
           type='email'
           placeholder='Correo electrónico'
+          autoComplete='email'
           value={formState.email}
           onChange={handleFieldChange}
           required
@@ -79,6 +81,7 @@ function RegisterScreen() {
           name='password'
           type='password'
           placeholder='Contraseña'
+          autoComplete='new-password'
           value={formState.password}
           onChange={handleFieldChange}
           required
@@ -88,6 +91,7 @@ function RegisterScreen() {
           name='confirmPassword'
           type='password'
           placeholder='Repetir contraseña'
+          autoComplete='new-password'
           value={formState.confirmPassword}
           onChange={handleFieldChange}
           required

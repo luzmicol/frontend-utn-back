@@ -61,6 +61,7 @@ function ForgotPasswordScreen() {
           name='email'
           type='email'
           placeholder='Email'
+          autoComplete='email'
           value={formState.email}
           onChange={handleChangeInput}
         />

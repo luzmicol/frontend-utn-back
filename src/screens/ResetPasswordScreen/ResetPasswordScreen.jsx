@@ -92,6 +92,7 @@ function ResetPasswordScreen() {
           name='password'
           type='password'
           placeholder='Nueva contraseña'
+          autoComplete='new-password'
           value={formState.password}
           onChange={handleChangeInput}
         />
@@ -100,6 +101,7 @@ function ResetPasswordScreen() {
           name='confirmation'
           type='password'
           placeholder='Confirmar contraseña'
+          autoComplete='new-password'
           value={formState.confirmation}
           onChange={handleChangeInput}
         />

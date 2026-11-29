@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ImagePlus, Send, X } from 'lucide-react'
-import { createPost } from '../../services/postService'
+import { createPost, uploadPostImage } from '../../services/postService'
 import { preparePostImageFile } from '../../utils/imageOptimizer'
 import Alert from '../Alert/Alert'
 import MentionTextarea from '../UI/MentionTextarea'
@@ -26,6 +26,7 @@ export default function PostComposer({
   const [selectedImages, setSelectedImages] = useState([])
   const selectedImagesRef = useRef([])
   const [loading, setLoading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState('')
   const [error, setError] = useState(null)
 
   useEffect(() => {
@@ -119,11 +120,39 @@ export default function PostComposer({
     try {
       setLoading(true)
       setError(null)
-      const optimizedFiles = []
-      for (const item of selectedImages) {
-        optimizedFiles.push(await preparePostImageFile(item.file))
+      const uploadedImages = []
+      const totalImages = selectedImages.length
+
+      for (let i = 0; i < totalImages; i++) {
+        const item = selectedImages[i]
+        if (item.uploaded) {
+          uploadedImages.push(item.uploaded)
+          continue
+        }
+        setUploadProgress(`Subiendo imagen ${i + 1} de ${totalImages}...`)
+        try {
+          const optimized = await preparePostImageFile(item.file)
+          const uploadRes = await uploadPostImage(optimized)
+          const uploadedMeta = uploadRes.data?.image
+          if (!uploadedMeta?.url) {
+            throw new Error('No se recibió la URL de la imagen subida.')
+          }
+          uploadedImages.push(uploadedMeta)
+          setSelectedImages((prev) =>
+            prev.map((entry) =>
+              entry.id === item.id ? { ...entry, uploaded: uploadedMeta } : entry
+            )
+          )
+        } catch (imgErr) {
+          throw new Error(
+            `Error al subir la imagen ${i + 1} de ${totalImages}: ${imgErr.message || 'falló la carga.'}`,
+            { cause: imgErr }
+          )
+        }
       }
-      const response = await createPost(trimmed, communityId, optimizedFiles)
+
+      setUploadProgress(totalImages > 0 ? 'Publicando...' : '')
+      const response = await createPost(trimmed, communityId, null, { uploadedImages })
       const created = response.data?.post
       setContenido('')
       handleClearImages()
@@ -134,6 +163,7 @@ export default function PostComposer({
       setError(err.message || 'No se pudo crear la publicacion.')
     } finally {
       setLoading(false)
+      setUploadProgress('')
     }
   }
 
@@ -229,7 +259,7 @@ export default function PostComposer({
           disabled={loading || !canSubmit}
         >
           <Send size={16} strokeWidth={2} />
-          <span>{loading ? 'Publicando...' : 'Publicar'}</span>
+          <span>{loading ? (uploadProgress || 'Publicando...') : 'Publicar'}</span>
         </button>
       </div>
     </form>
