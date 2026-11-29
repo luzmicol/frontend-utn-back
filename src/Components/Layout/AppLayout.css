@@ -14,6 +14,19 @@
   background-image: none;
 }
 
+@media (min-width: 1024px) {
+  .app-layout {
+    background-image:
+      radial-gradient(760px circle at 10% 8%, rgba(139, 92, 246, 0.16), transparent 58%),
+      radial-gradient(620px circle at 54% 16%, rgba(139, 92, 246, 0.11), transparent 60%),
+      radial-gradient(640px circle at 90% 82%, rgba(124, 58, 237, 0.12), transparent 60%);
+  }
+
+  :root[data-theme='light'] .app-layout {
+    background-image: none;
+  }
+}
+
 .mobile-header {
   position: fixed;
   top: 0;
@@ -42,8 +55,8 @@
 
 .mobile-header__brand-img {
   display: block;
-  width: 34px;
-  height: 34px;
+  height: 24px;
+  width: auto;
   object-fit: contain;
 }
 

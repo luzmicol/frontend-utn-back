@@ -3,6 +3,7 @@ import {
     apiRequest,
     clearAuthToken,
     getAuthToken,
+    isAuthTokenExpired,
     setAuthToken,
     setUnauthorizedHandler
 } from '../services/apiClient'
@@ -32,13 +33,17 @@ export function AuthProvider({ children }) {
         setSessionError(null)
     }, [])
 
-    const refreshUser = useCallback(async ({ retryOnFailure = true } = {}) => {
-        if (refreshInFlightRef.current) {
+    const refreshUser = useCallback(async ({ retryOnFailure = true, force = false } = {}) => {
+        if (refreshInFlightRef.current && !force) {
             return refreshInFlightRef.current
         }
 
         const token = getAuthToken()
-        if (!token) {
+        if (!token || isAuthTokenExpired(token)) {
+            if (token) {
+                clearAuthToken()
+                clearAllCache()
+            }
             setUser(null)
             setSessionError(null)
             return null
@@ -114,7 +119,7 @@ export function AuthProvider({ children }) {
         if (token) {
             clearAllCache()
             setAuthToken(token)
-            await refreshUser({ retryOnFailure: false })
+            await refreshUser({ retryOnFailure: false, force: true })
         }
 
         return response
