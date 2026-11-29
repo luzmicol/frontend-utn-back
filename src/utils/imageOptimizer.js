@@ -48,7 +48,7 @@ async function loadImage(file) {
   return await loadImageViaDataUrl(file)
 }
 
-function canvasToBlob(canvas, quality) {
+function canvasToBlob(canvas, mimeType, quality) {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -58,10 +58,26 @@ function canvasToBlob(canvas, quality) {
         }
         resolve(blob)
       },
-      'image/webp',
+      mimeType,
       quality
     )
   })
+}
+
+async function compressCanvas(canvas, quality) {
+  const webpBlob = await canvasToBlob(canvas, 'image/webp', quality)
+  if (webpBlob.type === 'image/webp') {
+    return webpBlob
+  }
+  // Safari/iOS suele devolver image/png sin compresion al pedir image/webp: usamos JPEG
+  return await canvasToBlob(canvas, 'image/jpeg', quality)
+}
+
+function buildOptimizedFile(blob, baseName) {
+  const actualType = ALLOWED_TYPES.includes(blob.type) ? blob.type : 'image/jpeg'
+  const ext =
+    actualType === 'image/webp' ? 'webp' : actualType === 'image/png' ? 'png' : 'jpg'
+  return new File([blob], `${baseName}.${ext}`, { type: actualType })
 }
 
 export async function prepareAvatarFile(file) {
@@ -98,8 +114,10 @@ export async function prepareAvatarFile(file) {
     let bestBlob = null
 
     for (const quality of QUALITY_STEPS) {
-      const blob = await canvasToBlob(canvas, quality)
-      bestBlob = blob
+      const blob = await compressCanvas(canvas, quality)
+      if (!bestBlob || blob.size < bestBlob.size) {
+        bestBlob = blob
+      }
       if (blob.size <= TARGET_BYTES) {
         break
       }
@@ -109,7 +127,7 @@ export async function prepareAvatarFile(file) {
       throw new Error('La imagen es demasiado grande incluso tras comprimirla (maximo 1 MB).')
     }
 
-    return new File([bestBlob], 'avatar.webp', { type: 'image/webp' })
+    return buildOptimizedFile(bestBlob, 'avatar')
   } finally {
     img.close()
   }
@@ -118,8 +136,8 @@ export async function prepareAvatarFile(file) {
 const POST_MAX_ORIGINAL_BYTES = 15 * 1024 * 1024 // 15 MB antes de optimizar en el navegador
 const POST_DIMENSION_STEPS = [1200, 960, 800]
 const POST_QUALITY_STEPS = [0.82, 0.72, 0.62, 0.5, 0.4, 0.32]
-const POST_TARGET_BYTES = 260 * 1024
-const POST_MAX_FINAL_BYTES = 750 * 1024 // 750 KB por imagen (5 imagenes <= 3.75 MB < limite 4.5 MB de Vercel)
+const POST_TARGET_BYTES = 300 * 1024
+const POST_MAX_FINAL_BYTES = 2 * 1024 * 1024 // 2 MB por imagen individual (limite Vercel: 4.5 MB, Multer: 10 MB)
 
 export async function preparePostImageFile(file) {
   if (!file) {
@@ -155,17 +173,17 @@ export async function preparePostImageFile(file) {
       ctx.drawImage(img.source, 0, 0, targetWidth, targetHeight)
 
       for (const quality of POST_QUALITY_STEPS) {
-        const blob = await canvasToBlob(canvas, quality)
+        const blob = await compressCanvas(canvas, quality)
         if (!bestBlob || blob.size < bestBlob.size) {
           bestBlob = blob
         }
         if (blob.size <= POST_TARGET_BYTES) {
-          return new File([blob], 'post.webp', { type: 'image/webp' })
+          return buildOptimizedFile(blob, 'post')
         }
       }
 
       if (bestBlob && bestBlob.size <= POST_MAX_FINAL_BYTES) {
-        return new File([bestBlob], 'post.webp', { type: 'image/webp' })
+        return buildOptimizedFile(bestBlob, 'post')
       }
     }
 
@@ -173,7 +191,7 @@ export async function preparePostImageFile(file) {
       throw new Error('La imagen es demasiado grande incluso tras comprimirla.')
     }
 
-    return new File([bestBlob], 'post.webp', { type: 'image/webp' })
+    return buildOptimizedFile(bestBlob, 'post')
   } finally {
     img.close()
   }
