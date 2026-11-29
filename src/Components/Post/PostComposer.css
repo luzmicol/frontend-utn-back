@@ -110,6 +110,21 @@
   border-color: var(--primary);
 }
 
+.post-composer__image-btn--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.post-composer__previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.post-composer__previews--single {
+  grid-template-columns: 1fr;
+}
+
 .post-composer__preview {
   position: relative;
   border-radius: 12px;
@@ -123,6 +138,11 @@
   max-height: 360px;
   object-fit: contain;
   display: block;
+}
+
+.post-composer__previews:not(.post-composer__previews--single) .post-composer__preview-img {
+  height: 132px;
+  object-fit: cover;
 }
 
 .post-composer__preview-remove {

@@ -9,6 +9,7 @@ import { insertEmojiAtCursor } from '../../utils/emojiUtils'
 import './PostComposer.css'
 
 const MAX_LENGTH = 2000
+const MAX_IMAGES = 5
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_ORIGINAL_BYTES = 15 * 1024 * 1024
 
@@ -22,10 +23,14 @@ export default function PostComposer({
   const fileInputRef = useRef(null)
   const fieldId = useId()
   const [contenido, setContenido] = useState('')
-  const [selectedFile, setSelectedFile] = useState(null)
-  const [previewUrl, setPreviewUrl] = useState('')
+  const [selectedImages, setSelectedImages] = useState([])
+  const selectedImagesRef = useRef([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+
+  useEffect(() => {
+    selectedImagesRef.current = selectedImages
+  }, [selectedImages])
 
   useEffect(() => {
     if (autoFocusTrigger && textareaRef.current) {
@@ -36,39 +41,70 @@ export default function PostComposer({
 
   useEffect(() => {
     return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl)
+      for (const item of selectedImagesRef.current) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+      }
     }
-  }, [previewUrl])
+  }, [])
 
   const trimmed = contenido.trim()
   const remaining = MAX_LENGTH - contenido.length
-  const canSubmit = Boolean(trimmed || selectedFile)
+  const canSubmit = Boolean(trimmed || selectedImages.length > 0)
 
   function handleFileChange(event) {
-    const file = event.target.files?.[0]
-    setError(null)
-    if (!file) return
-
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setError('Formato no permitido. Usa JPG, PNG o WebP.')
-      event.target.value = ''
-      return
-    }
-
-    if (file.size > MAX_ORIGINAL_BYTES) {
-      setError('La imagen original no puede superar los 15 MB.')
-      event.target.value = ''
-      return
-    }
-
-    setSelectedFile(file)
-    setPreviewUrl(URL.createObjectURL(file))
+    const incomingFiles = Array.from(event.target.files || [])
     event.target.value = ''
+    setError(null)
+    if (incomingFiles.length === 0) return
+
+    const availableSlots = MAX_IMAGES - selectedImages.length
+    if (availableSlots <= 0) {
+      setError(`Solo podés adjuntar hasta ${MAX_IMAGES} imágenes por publicación.`)
+      return
+    }
+
+    const toProcess = incomingFiles.slice(0, availableSlots)
+    const nextItems = []
+    for (const file of toProcess) {
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        setError('Formato no permitido. Usa JPG, PNG o WebP.')
+        continue
+      }
+      if (file.size > MAX_ORIGINAL_BYTES) {
+        setError('Cada imagen original no puede superar los 15 MB.')
+        continue
+      }
+      nextItems.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: URL.createObjectURL(file)
+      })
+    }
+
+    if (incomingFiles.length > availableSlots) {
+      setError(`Solo se permiten hasta ${MAX_IMAGES} imágenes por publicación.`)
+    }
+
+    if (nextItems.length > 0) {
+      setSelectedImages((prev) => [...prev, ...nextItems])
+    }
   }
 
-  function handleRemoveImage() {
-    setSelectedFile(null)
-    setPreviewUrl('')
+  function handleRemoveImage(itemId) {
+    setSelectedImages((prev) => {
+      const target = prev.find((i) => i.id === itemId)
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl)
+      return prev.filter((i) => i.id !== itemId)
+    })
+  }
+
+  function handleClearImages() {
+    setSelectedImages((prev) => {
+      for (const item of prev) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+      }
+      return []
+    })
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
@@ -83,14 +119,14 @@ export default function PostComposer({
     try {
       setLoading(true)
       setError(null)
-      let optimizedFile = null
-      if (selectedFile) {
-        optimizedFile = await preparePostImageFile(selectedFile)
+      const optimizedFiles = []
+      for (const item of selectedImages) {
+        optimizedFiles.push(await preparePostImageFile(item.file))
       }
-      const response = await createPost(trimmed, communityId, optimizedFile)
+      const response = await createPost(trimmed, communityId, optimizedFiles)
       const created = response.data?.post
       setContenido('')
-      handleRemoveImage()
+      handleClearImages()
       if (created && onPostCreated) {
         onPostCreated(created)
       }
@@ -119,18 +155,28 @@ export default function PostComposer({
         disabled={loading}
       />
 
-      {previewUrl && (
-        <div className='post-composer__preview'>
-          <img src={previewUrl} alt='Vista previa' className='post-composer__preview-img' />
-          <button
-            type='button'
-            className='post-composer__preview-remove'
-            onClick={handleRemoveImage}
-            disabled={loading}
-            aria-label='Quitar imagen'
-          >
-            <X size={16} />
-          </button>
+      {selectedImages.length > 0 && (
+        <div
+          className={`post-composer__previews${selectedImages.length === 1 ? ' post-composer__previews--single' : ''}`}
+        >
+          {selectedImages.map((item, idx) => (
+            <div key={item.id} className='post-composer__preview'>
+              <img
+                src={item.previewUrl}
+                alt={`Vista previa ${idx + 1}`}
+                className='post-composer__preview-img'
+              />
+              <button
+                type='button'
+                className='post-composer__preview-remove'
+                onClick={() => handleRemoveImage(item.id)}
+                disabled={loading}
+                aria-label={`Quitar imagen ${idx + 1}`}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
@@ -138,17 +184,24 @@ export default function PostComposer({
 
       <div className='post-composer__footer'>
         <div className='post-composer__left-tools'>
-          <label className='post-composer__image-btn'>
+          <label
+            className={`post-composer__image-btn${selectedImages.length >= MAX_IMAGES ? ' post-composer__image-btn--disabled' : ''}`}
+          >
             <ImagePlus size={16} strokeWidth={2} />
-            <span>{selectedFile ? 'Cambiar imagen' : 'Imagen'}</span>
+            <span>
+              {selectedImages.length > 0
+                ? `Imágenes (${selectedImages.length}/${MAX_IMAGES})`
+                : 'Imágenes'}
+            </span>
             <input
               id={`${fieldId}-image`}
               name='post_image'
               ref={fileInputRef}
               type='file'
               accept='image/jpeg,image/png,image/webp'
+              multiple
               onChange={handleFileChange}
-              disabled={loading}
+              disabled={loading || selectedImages.length >= MAX_IMAGES}
               hidden
             />
           </label>

@@ -21,14 +21,22 @@ export async function getPostById(post_id) {
   })
 }
 
-export async function createPost(contenido, fk_id_comunidad = null, imageFile = null) {
-  if (imageFile) {
+export async function createPost(contenido, fk_id_comunidad = null, imageFiles = null) {
+  const files = Array.isArray(imageFiles)
+    ? imageFiles.filter(Boolean)
+    : imageFiles
+      ? [imageFiles]
+      : []
+
+  if (files.length > 0) {
     const formData = new FormData()
     formData.append('contenido', contenido || '')
     if (fk_id_comunidad) {
       formData.append('fk_id_comunidad', fk_id_comunidad)
     }
-    formData.append('imagen', imageFile)
+    for (const file of files) {
+      formData.append('imagenes', file)
+    }
 
     return await apiRequest('/api/posts', {
       method: 'POST',
@@ -47,14 +55,27 @@ export async function createPost(contenido, fk_id_comunidad = null, imageFile = 
   })
 }
 
-export async function updatePost(post_id, contenido, { imageFile = null, removeImage = false } = {}) {
-  if (imageFile || removeImage) {
+export async function updatePost(
+  post_id,
+  contenido,
+  { imageFile = null, imageFiles = null, removeImage = false, keepImageUrls = undefined } = {}
+) {
+  const files = Array.isArray(imageFiles)
+    ? imageFiles.filter(Boolean)
+    : imageFile
+      ? [imageFile]
+      : []
+  const hasKeepSpec = Array.isArray(keepImageUrls)
+
+  if (files.length > 0 || removeImage || hasKeepSpec) {
     const formData = new FormData()
     formData.append('contenido', contenido || '')
-    if (imageFile) {
-      formData.append('imagen', imageFile)
+    for (const file of files) {
+      formData.append('imagenes', file)
     }
-    if (removeImage) {
+    if (hasKeepSpec) {
+      formData.append('keep_image_urls', JSON.stringify(keepImageUrls))
+    } else if (removeImage) {
       formData.append('remove_image', 'true')
     }
 

@@ -69,7 +69,7 @@ export default function AppLayout() {
           onClick={handleBrandClick}
         >
           <img
-            src='/loop-primary-logo.svg'
+            src='/loop-primary-logo.png'
             alt='LOOP'
             className='mobile-header__brand-img'
           />

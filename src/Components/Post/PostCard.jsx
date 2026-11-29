@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Pencil, Trash2, Users, Check, X, MessageCircle, Repeat2, ImagePlus, ImageOff, Send, MoreHorizontal } from 'lucide-react'
+import { Pencil, Trash2, Users, Check, X, MessageCircle, Repeat2, ImagePlus, ImageOff, Send, MoreHorizontal, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { usePostViewer } from '../../context/PostViewerContext'
 import { updatePost, deletePost } from '../../services/postService'
@@ -19,8 +19,31 @@ import CommentSection from './CommentSection'
 import './PostCard.css'
 
 const MAX_LENGTH = 2000
+const MAX_POST_IMAGES = 5
 const MAX_ORIGINAL_IMAGE_BYTES = 15 * 1024 * 1024
 const LONG_POST_TRUNCATE_LIMIT = 380
+
+function getPostImages(post) {
+  if (Array.isArray(post?.imagenes) && post.imagenes.length > 0) {
+    return post.imagenes
+      .filter((img) => img && typeof img.url === 'string' && img.url)
+      .map((img) => ({
+        url: img.url,
+        width: img.width ?? null,
+        height: img.height ?? null
+      }))
+  }
+  if (post?.imagen_url) {
+    return [
+      {
+        url: post.imagen_url,
+        width: post.imagen_width ?? null,
+        height: post.imagen_height ?? null
+      }
+    ]
+  }
+  return []
+}
 
 function truncatePreservingWords(text, limit = LONG_POST_TRUNCATE_LIMIT) {
   if (!text || text.length <= limit) return text
@@ -68,16 +91,28 @@ export default function PostCard({
   const [isEditing, setIsEditing] = useState(false)
   const [editContent, setEditContent] = useState(post.contenido || '')
   const editTextareaRef = useRef(null)
-  const [editImageFile, setEditImageFile] = useState(null)
-  const [editPreviewUrl, setEditPreviewUrl] = useState('')
-  const [removeImagePending, setRemoveImagePending] = useState(false)
+  const [editKeptImages, setEditKeptImages] = useState([])
+  const [editNewImages, setEditNewImages] = useState([])
+  const editNewImagesRef = useRef([])
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [carouselIndex, setCarouselIndex] = useState(0)
+  const carouselTouchStartXRef = useRef(null)
+  const [failedImageUrls, setFailedImageUrls] = useState(() => new Set())
+
+  const postImages = getPostImages(post)
+  const safeCarouselIndex = postImages.length > 0 ? Math.min(carouselIndex, postImages.length - 1) : 0
+
+  useEffect(() => {
+    editNewImagesRef.current = editNewImages
+  }, [editNewImages])
 
   useEffect(() => {
     return () => {
-      if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl)
+      for (const item of editNewImagesRef.current) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+      }
     }
-  }, [editPreviewUrl])
+  }, [])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -122,8 +157,6 @@ export default function PostCard({
   })
   const [actionLoading, setActionLoading] = useState(false)
   const [actionError, setActionError] = useState(null)
-  const [failedImageUrl, setFailedImageUrl] = useState('')
-  const imageLoadFailed = Boolean(post.imagen_url && failedImageUrl === post.imagen_url)
 
   const handleRepostInfoChange = useCallback((info) => {
     setRepostInfo(info)
@@ -165,40 +198,64 @@ export default function PostCard({
   }
 
   function handleEditImageChange(event) {
-    const file = event.target.files?.[0]
+    const incomingFiles = Array.from(event.target.files || [])
+    event.target.value = ''
     setActionError(null)
-    if (!file) return
+    if (incomingFiles.length === 0) return
+
+    const currentTotal = editKeptImages.length + editNewImages.length
+    const availableSlots = MAX_POST_IMAGES - currentTotal
+    if (availableSlots <= 0) {
+      setActionError(`Solo podés tener hasta ${MAX_POST_IMAGES} imágenes por publicación.`)
+      return
+    }
 
     const allowed = ['image/jpeg', 'image/png', 'image/webp']
-    if (!allowed.includes(file.type)) {
-      setActionError('Formato no permitido. Usa JPG, PNG o WebP.')
-      event.target.value = ''
-      return
-    }
-    if (file.size > MAX_ORIGINAL_IMAGE_BYTES) {
-      setActionError('La imagen original no puede superar los 15 MB.')
-      event.target.value = ''
-      return
+    const toProcess = incomingFiles.slice(0, availableSlots)
+    const nextItems = []
+    for (const file of toProcess) {
+      if (!allowed.includes(file.type)) {
+        setActionError('Formato no permitido. Usa JPG, PNG o WebP.')
+        continue
+      }
+      if (file.size > MAX_ORIGINAL_IMAGE_BYTES) {
+        setActionError('Cada imagen original no puede superar los 15 MB.')
+        continue
+      }
+      nextItems.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: URL.createObjectURL(file)
+      })
     }
 
-    if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl)
-    setEditImageFile(file)
-    setEditPreviewUrl(URL.createObjectURL(file))
-    setRemoveImagePending(false)
+    if (incomingFiles.length > availableSlots) {
+      setActionError(`Solo se permiten hasta ${MAX_POST_IMAGES} imágenes por publicación.`)
+    }
+
+    if (nextItems.length > 0) {
+      setEditNewImages((prev) => [...prev, ...nextItems])
+    }
   }
 
-  function handleMarkRemoveEditImage() {
-    if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl)
-    setEditImageFile(null)
-    setEditPreviewUrl('')
-    setRemoveImagePending(true)
+  function handleRemoveKeptImage(url) {
+    setEditKeptImages((prev) => prev.filter((img) => img.url !== url))
+  }
+
+  function handleRemoveNewEditImage(id) {
+    setEditNewImages((prev) => {
+      const target = prev.find((i) => i.id === id)
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl)
+      return prev.filter((i) => i.id !== id)
+    })
   }
 
   function cancelEdit() {
-    if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl)
-    setEditImageFile(null)
-    setEditPreviewUrl('')
-    setRemoveImagePending(false)
+    for (const item of editNewImages) {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+    }
+    setEditNewImages([])
+    setEditKeptImages([])
     setIsEditing(false)
     setActionError(null)
   }
@@ -206,7 +263,7 @@ export default function PostCard({
   async function handleSaveEdit(event) {
     event.preventDefault()
     const trimmed = editContent.trim()
-    const willHaveImage = Boolean(editImageFile) || (Boolean(post.imagen_url) && !removeImagePending)
+    const willHaveImage = editKeptImages.length + editNewImages.length > 0
 
     if (!trimmed && !willHaveImage) {
       setActionError('La publicación debe tener texto o una imagen.')
@@ -216,14 +273,14 @@ export default function PostCard({
     try {
       setActionLoading(true)
       setActionError(null)
-      let optimizedFile = null
-      if (editImageFile) {
-        optimizedFile = await preparePostImageFile(editImageFile)
+      const optimizedFiles = []
+      for (const item of editNewImages) {
+        optimizedFiles.push(await preparePostImageFile(item.file))
       }
 
       const response = await updatePost(post._id, trimmed, {
-        imageFile: optimizedFile,
-        removeImage: removeImagePending && !optimizedFile
+        imageFiles: optimizedFiles,
+        keepImageUrls: editKeptImages.map((img) => img.url)
       })
       const updated = response.data?.post
       cancelEdit()
@@ -325,10 +382,11 @@ export default function PostCard({
                   onClick={() => {
                     setOpenMenuPostId(null)
                     setEditContent(post.contenido || '')
-                    setEditImageFile(null)
-                    if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl)
-                    setEditPreviewUrl('')
-                    setRemoveImagePending(false)
+                    setEditKeptImages(getPostImages(post))
+                    for (const item of editNewImages) {
+                      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+                    }
+                    setEditNewImages([])
                     setActionError(null)
                     setIsEditing(true)
                   }}
@@ -377,13 +435,44 @@ export default function PostCard({
             disabled={actionLoading}
           />
 
-          {(!removeImagePending && (editPreviewUrl || post.imagen_url)) && (
-            <div className='post-card__image-wrap'>
-              <img
-                src={editPreviewUrl || post.imagen_url}
-                alt='Imagen de la publicacion'
-                className='post-card__image'
-              />
+          {(editKeptImages.length > 0 || editNewImages.length > 0) && (
+            <div className='post-card__edit-previews'>
+              {editKeptImages.map((img, idx) => (
+                <div key={img.url} className='post-card__edit-preview'>
+                  <img
+                    src={img.url}
+                    alt={`Imagen ${idx + 1}`}
+                    className='post-card__edit-preview-img'
+                  />
+                  <button
+                    type='button'
+                    className='post-card__edit-preview-remove'
+                    onClick={() => handleRemoveKeptImage(img.url)}
+                    disabled={actionLoading}
+                    aria-label={`Quitar imagen ${idx + 1}`}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+              {editNewImages.map((item, idx) => (
+                <div key={item.id} className='post-card__edit-preview'>
+                  <img
+                    src={item.previewUrl}
+                    alt={`Nueva imagen ${idx + 1}`}
+                    className='post-card__edit-preview-img'
+                  />
+                  <button
+                    type='button'
+                    className='post-card__edit-preview-remove'
+                    onClick={() => handleRemoveNewEditImage(item.id)}
+                    disabled={actionLoading}
+                    aria-label={`Quitar nueva imagen ${idx + 1}`}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
             </div>
           )}
 
@@ -397,30 +486,23 @@ export default function PostCard({
               }}
             />
 
-            <label className='post-card__btn post-card__btn--ghost'>
-              <ImagePlus size={14} />
-              <span>{editPreviewUrl || (!removeImagePending && post.imagen_url) ? 'Cambiar imagen' : 'Agregar imagen'}</span>
-              <input
-                id={`post-edit-image-${post._id}`}
-                name='edit_post_image'
-                type='file'
-                accept='image/jpeg,image/png,image/webp'
-                onChange={handleEditImageChange}
-                disabled={actionLoading}
-                hidden
-              />
-            </label>
-
-            {(!removeImagePending && (editPreviewUrl || post.imagen_url)) && (
-              <button
-                type='button'
-                className='post-card__btn post-card__btn--danger'
-                onClick={handleMarkRemoveEditImage}
-                disabled={actionLoading}
-              >
-                <Trash2 size={14} />
-                <span>Quitar imagen</span>
-              </button>
+            {editKeptImages.length + editNewImages.length < MAX_POST_IMAGES && (
+              <label className='post-card__btn post-card__btn--ghost'>
+                <ImagePlus size={14} />
+                <span>
+                  Agregar imagen ({editKeptImages.length + editNewImages.length}/{MAX_POST_IMAGES})
+                </span>
+                <input
+                  id={`post-edit-image-${post._id}`}
+                  name='edit_post_image'
+                  type='file'
+                  accept='image/jpeg,image/png,image/webp'
+                  multiple
+                  onChange={handleEditImageChange}
+                  disabled={actionLoading}
+                  hidden
+                />
+              </label>
             )}
           </div>
 
@@ -443,7 +525,7 @@ export default function PostCard({
                 className='post-card__btn post-card__btn--primary'
                 disabled={
                   actionLoading ||
-                  (!editContent.trim() && !editImageFile && (!post.imagen_url || removeImagePending))
+                  (!editContent.trim() && editKeptImages.length === 0 && editNewImages.length === 0)
                 }
               >
                 <Check size={15} />
@@ -482,25 +564,123 @@ export default function PostCard({
               )}
             </div>
           )}
-          {post.imagen_url && (
+          {postImages.length === 1 && (
             <div className='post-card__image-wrap'>
-              {imageLoadFailed ? (
+              {failedImageUrls.has(postImages[0].url) ? (
                 <div className='post-card__image-fallback' role='img' aria-label='No se pudo cargar la imagen'>
                   <ImageOff size={20} aria-hidden='true' />
                   <span>No se pudo cargar la imagen</span>
                 </div>
               ) : (
                 <img
-                  src={post.imagen_url}
+                  src={postImages[0].url}
                   alt='Imagen de la publicacion'
                   className='post-card__image'
-                  width={post.imagen_width > 0 ? post.imagen_width : undefined}
-                  height={post.imagen_height > 0 ? post.imagen_height : undefined}
+                  width={postImages[0].width > 0 ? postImages[0].width : undefined}
+                  height={postImages[0].height > 0 ? postImages[0].height : undefined}
                   loading='lazy'
                   decoding='async'
-                  onError={() => setFailedImageUrl(post.imagen_url)}
+                  onError={() =>
+                    setFailedImageUrls((prev) => new Set(prev).add(postImages[0].url))
+                  }
                 />
               )}
+            </div>
+          )}
+
+          {postImages.length > 1 && (
+            <div
+              className='post-card__carousel'
+              onTouchStart={(e) => {
+                if (e.touches.length === 1) {
+                  carouselTouchStartXRef.current = e.touches[0].clientX
+                }
+              }}
+              onTouchEnd={(e) => {
+                const startX = carouselTouchStartXRef.current
+                carouselTouchStartXRef.current = null
+                if (startX === null || e.changedTouches.length !== 1) return
+                const dx = e.changedTouches[0].clientX - startX
+                if (Math.abs(dx) < 40) return
+                if (dx < 0 && safeCarouselIndex < postImages.length - 1) {
+                  setCarouselIndex(safeCarouselIndex + 1)
+                } else if (dx > 0 && safeCarouselIndex > 0) {
+                  setCarouselIndex(safeCarouselIndex - 1)
+                }
+              }}
+            >
+              <div className='post-card__image-wrap'>
+                {failedImageUrls.has(postImages[safeCarouselIndex].url) ? (
+                  <div className='post-card__image-fallback' role='img' aria-label='No se pudo cargar la imagen'>
+                    <ImageOff size={20} aria-hidden='true' />
+                    <span>No se pudo cargar la imagen</span>
+                  </div>
+                ) : (
+                  <img
+                    src={postImages[safeCarouselIndex].url}
+                    alt={`Imagen ${safeCarouselIndex + 1} de ${postImages.length}`}
+                    className='post-card__image'
+                    width={postImages[safeCarouselIndex].width > 0 ? postImages[safeCarouselIndex].width : undefined}
+                    height={postImages[safeCarouselIndex].height > 0 ? postImages[safeCarouselIndex].height : undefined}
+                    loading='lazy'
+                    decoding='async'
+                    onError={() =>
+                      setFailedImageUrls((prev) =>
+                        new Set(prev).add(postImages[safeCarouselIndex].url)
+                      )
+                    }
+                  />
+                )}
+              </div>
+
+              <span className='post-card__carousel-counter' aria-live='polite'>
+                {safeCarouselIndex + 1} / {postImages.length}
+              </span>
+
+              {safeCarouselIndex > 0 && (
+                <button
+                  type='button'
+                  className='post-card__carousel-nav post-card__carousel-nav--prev'
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setCarouselIndex(safeCarouselIndex - 1)
+                  }}
+                  aria-label='Imagen anterior'
+                >
+                  <ChevronLeft size={18} />
+                </button>
+              )}
+
+              {safeCarouselIndex < postImages.length - 1 && (
+                <button
+                  type='button'
+                  className='post-card__carousel-nav post-card__carousel-nav--next'
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setCarouselIndex(safeCarouselIndex + 1)
+                  }}
+                  aria-label='Imagen siguiente'
+                >
+                  <ChevronRight size={18} />
+                </button>
+              )}
+
+              <div className='post-card__carousel-dots' role='tablist' aria-label='Indicadores del carrusel'>
+                {postImages.map((img, idx) => (
+                  <button
+                    key={img.url}
+                    type='button'
+                    role='tab'
+                    aria-selected={idx === safeCarouselIndex}
+                    aria-label={`Ver imagen ${idx + 1}`}
+                    className={`post-card__carousel-dot${idx === safeCarouselIndex ? ' post-card__carousel-dot--active' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setCarouselIndex(idx)
+                    }}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </>
