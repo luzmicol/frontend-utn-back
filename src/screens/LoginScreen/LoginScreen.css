@@ -48,22 +48,14 @@
   animation: loginGlowPulse 0.72s ease-out forwards;
 }
 
-.login-intro__svg {
+.login-intro__img {
   position: relative;
-  width: 84px;
-  height: 44px;
-  overflow: visible;
-}
-
-.login-intro__path {
-  fill: none;
-  stroke: url(#loop-intro-gradient);
-  stroke-width: 7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 220;
-  stroke-dashoffset: 220;
-  animation: loginInfinityDraw 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  display: block;
+  width: 96px;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 20px rgba(139, 92, 246, 0.35));
 }
 
 .login-screen__content {

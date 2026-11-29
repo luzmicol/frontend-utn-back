@@ -176,6 +176,7 @@ export default function PostCard({
       post,
       posts: viewerPosts,
       index: viewerIndex,
+      initialImageIndex: safeCarouselIndex,
       onPostUpdated,
       onPostDeleted
     })

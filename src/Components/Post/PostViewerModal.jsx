@@ -14,6 +14,18 @@ import CommentSection from './CommentSection'
 import ZoomableImage from './ZoomableImage'
 import './PostViewerModal.css'
 
+function getViewerImages(post) {
+  if (Array.isArray(post?.imagenes) && post.imagenes.length > 0) {
+    return post.imagenes
+      .filter((img) => img && typeof img.url === 'string' && img.url)
+      .map((img) => ({ url: img.url, width: img.width ?? null, height: img.height ?? null }))
+  }
+  if (post?.imagen_url) {
+    return [{ url: post.imagen_url, width: post.imagen_width ?? null, height: post.imagen_height ?? null }]
+  }
+  return []
+}
+
 function formatDate(dateString) {
   if (!dateString) return ''
   return new Date(dateString).toLocaleString('es-AR', {
@@ -45,6 +57,16 @@ export default function PostViewerModal() {
   const [commentsCount, setCommentsCount] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [mediaSelection, setMediaSelection] = useState({ postId: null, index: 0 })
+
+  const initialImageIndex = viewer?.viewerState?.initialImageIndex ?? 0
+  const postImages = getViewerImages(post)
+  const activeImageIndex =
+    post && postImages.length > 0
+      ? mediaSelection.postId === post._id
+        ? Math.min(mediaSelection.index, postImages.length - 1)
+        : Math.min(initialImageIndex, postImages.length - 1)
+      : 0
 
   const handleCommentsCountChange = useCallback(
     (count) => {
@@ -93,8 +115,19 @@ export default function PostViewerModal() {
   const authorId = author?._id
   const isAuthor = Boolean(currentUser?._id && authorId && String(authorId) === String(currentUser._id))
   const authorLink = isAuthor ? '/profile' : `/users/${authorId}`
-  const hasImage = Boolean(post.imagen_url)
+  const hasImage = postImages.length > 0
+  const activeImage = hasImage ? postImages[activeImageIndex] : null
   const isConfirmingDelete = confirmDeleteId === post._id
+
+  function selectImageIndex(nextIndex) {
+    if (!post || postImages.length <= 1) return
+    const clamped = Math.max(0, Math.min(nextIndex, postImages.length - 1))
+    setMediaSelection({ postId: post._id, index: clamped })
+  }
+
+  function stopMediaControlEvent(event) {
+    event.stopPropagation()
+  }
 
   async function handleConfirmDelete() {
     if (!isAuthor || deleting) return
@@ -183,13 +216,83 @@ export default function PostViewerModal() {
           <X size={20} />
         </button>
 
-        {hasImage && (
+        {hasImage && activeImage && (
           <div className='post-viewer__media'>
             <ZoomableImage
-              key={post._id}
-              src={post.imagen_url}
-              alt='Imagen de la publicación'
+              key={`${post._id}-${activeImage.url}`}
+              src={activeImage.url}
+              alt={
+                postImages.length > 1
+                  ? `Imagen ${activeImageIndex + 1} de ${postImages.length}`
+                  : 'Imagen de la publicación'
+              }
             />
+
+            {postImages.length > 1 && (
+              <>
+                <span className='post-viewer__media-counter' aria-live='polite'>
+                  Foto {activeImageIndex + 1} / {postImages.length}
+                </span>
+
+                {activeImageIndex > 0 && (
+                  <button
+                    type='button'
+                    className='post-viewer__media-nav post-viewer__media-nav--prev'
+                    onPointerDown={stopMediaControlEvent}
+                    onDoubleClick={stopMediaControlEvent}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      selectImageIndex(activeImageIndex - 1)
+                    }}
+                    aria-label='Imagen anterior de esta publicación'
+                    title='Imagen anterior'
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                )}
+
+                {activeImageIndex < postImages.length - 1 && (
+                  <button
+                    type='button'
+                    className='post-viewer__media-nav post-viewer__media-nav--next'
+                    onPointerDown={stopMediaControlEvent}
+                    onDoubleClick={stopMediaControlEvent}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      selectImageIndex(activeImageIndex + 1)
+                    }}
+                    aria-label='Imagen siguiente de esta publicación'
+                    title='Imagen siguiente'
+                  >
+                    <ChevronRight size={18} />
+                  </button>
+                )}
+
+                <div
+                  className='post-viewer__media-dots'
+                  role='tablist'
+                  aria-label='Imágenes de la publicación'
+                  onPointerDown={stopMediaControlEvent}
+                  onDoubleClick={stopMediaControlEvent}
+                  onClick={stopMediaControlEvent}
+                >
+                  {postImages.map((img, idx) => (
+                    <button
+                      key={img.url}
+                      type='button'
+                      role='tab'
+                      aria-selected={idx === activeImageIndex}
+                      aria-label={`Ver foto ${idx + 1} de ${postImages.length}`}
+                      className={`post-viewer__media-dot${idx === activeImageIndex ? ' post-viewer__media-dot--active' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        selectImageIndex(idx)
+                      }}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )}
 

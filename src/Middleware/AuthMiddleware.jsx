@@ -18,24 +18,11 @@ export default function AuthMiddleware() {
       <div className='login-intro' role='status' aria-label='Cargando LOOP'>
         <div className='login-intro__mark'>
           <div className='login-intro__glow' />
-          <svg
-            className='login-intro__svg'
-            viewBox='0 0 100 50'
-            xmlns='http://www.w3.org/2000/svg'
-            aria-hidden='true'
-          >
-            <defs>
-              <linearGradient id='loop-intro-gradient' x1='0%' y1='0%' x2='100%' y2='100%'>
-                <stop offset='0%' stopColor='#a78bfa' />
-                <stop offset='50%' stopColor='#8b5cf6' />
-                <stop offset='100%' stopColor='#7c3aed' />
-              </linearGradient>
-            </defs>
-            <path
-              className='login-intro__path'
-              d='M 27 11 C 15 11, 8 18, 8 25 C 8 32, 15 39, 27 39 C 39 39, 46 25, 50 25 C 54 25, 61 11, 73 11 C 85 11, 92 18, 92 25 C 92 32, 85 39, 73 39 C 61 39, 54 25, 50 25 C 46 25, 39 11, 27 11 Z'
-            />
-          </svg>
+          <img
+            src='/loop-primary-logo.png'
+            alt='LOOP'
+            className='login-intro__img'
+          />
         </div>
       </div>
     )

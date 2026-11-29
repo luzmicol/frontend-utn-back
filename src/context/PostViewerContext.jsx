@@ -9,7 +9,14 @@ export function PostViewerProvider({ children }) {
   const [viewerState, setViewerState] = useState(null)
 
   const openPostViewer = useCallback(
-    ({ post, posts = null, index = null, onPostUpdated = null, onPostDeleted = null } = {}) => {
+    ({
+      post,
+      posts = null,
+      index = null,
+      initialImageIndex = 0,
+      onPostUpdated = null,
+      onPostDeleted = null
+    } = {}) => {
       if (!post) return
       const validList = Array.isArray(posts) && posts.length > 0 ? posts : null
       let resolvedIndex = 0
@@ -25,6 +32,7 @@ export function PostViewerProvider({ children }) {
         post: validList ? validList[resolvedIndex] : post,
         posts: validList,
         index: resolvedIndex,
+        initialImageIndex: typeof initialImageIndex === 'number' && initialImageIndex >= 0 ? initialImageIndex : 0,
         onPostUpdated,
         onPostDeleted,
         openedRoute: currentRoute
@@ -44,6 +52,7 @@ export function PostViewerProvider({ children }) {
       return {
         ...prev,
         index: nextIndex,
+        initialImageIndex: 0,
         post: prev.posts[nextIndex]
       }
     })
@@ -56,6 +65,7 @@ export function PostViewerProvider({ children }) {
       return {
         ...prev,
         index: nextIndex,
+        initialImageIndex: 0,
         post: prev.posts[nextIndex]
       }
     })
