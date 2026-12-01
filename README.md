@@ -142,3 +142,10 @@ Frontend/
 - **Repositorio Backend (GitHub):** `https://github.com/luzmicol/backend-utn.git`
 - **Backend desplegado (Vercel):** `https://backend-utn-seven.vercel.app`
 - **Frontend desplegado (Vercel):** [https://frontend-utn-back-ruli.vercel.app/](https://frontend-utn-back-ruli.vercel.app/)
+
+
+## Novedades de la versión final
+
+- **Carrusel de hasta 5 imágenes por publicación:** carga individual con progreso (`POST /api/posts/upload-image`), compresión WebP en navegador con fallback automático a JPEG para Safari/iOS, navegación por flechas/puntos/swipe y sincronización con el visor ampliado (`PostViewerModal`).
+- **Identidad visual OLED Dark Mode + Glassmorphism:** fondo `#000000`, paneles translúcidos con `backdrop-filter`, bordes sutiles, acento violeta, preservación del tema claro y animación de inicio con trazado progresivo sobre el logo oficial (`/loop-primary-logo.png`).
+- **Accesibilidad y estabilidad:** atributos `id`, `name` y `autoComplete` en formularios, menú contextual `⋯` en publicaciones, navegación directa al perfil desde notificaciones, paginación progresiva en **Explorar → Para vos**, y prevención de errores `401` en login/logout.
