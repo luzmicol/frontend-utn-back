@@ -197,6 +197,17 @@ export default function FeedScreen() {
     })
   }
 
+  const priorityPostIds = new Set()
+  for (const post of posts) {
+    if (priorityPostIds.size >= 2) break
+    const hasImages =
+      (Array.isArray(post?.imagenes) && post.imagenes.length > 0) ||
+      Boolean(post?.imagen_url)
+    if (hasImages && post?._id) {
+      priorityPostIds.add(post._id)
+    }
+  }
+
   return (
     <div className='feed-layout'>
       <section className='loop-page feed-layout__main'>
@@ -258,6 +269,7 @@ export default function FeedScreen() {
                 post={post}
                 viewerPosts={posts}
                 viewerIndex={idx}
+                priority={priorityPostIds.has(post._id)}
                 onPostUpdated={handlePostUpdated}
                 onPostDeleted={handlePostDeleted}
               />

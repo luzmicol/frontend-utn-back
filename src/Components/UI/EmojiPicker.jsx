@@ -249,12 +249,22 @@ export default function EmojiPicker({
     return found ? found.items : []
   }, [search, activeCategory, recent])
 
+  const recentTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (recentTimerRef.current) clearTimeout(recentTimerRef.current)
+    }
+  }, [])
+
   const handleSelectEmoji = useCallback((emoji) => {
     if (onSelectRef.current) {
       onSelectRef.current(emoji)
     }
-    setTimeout(() => {
-      const nextRecent = saveRecentEmoji(emoji)
+    const nextRecent = saveRecentEmoji(emoji)
+    if (recentTimerRef.current) clearTimeout(recentTimerRef.current)
+    recentTimerRef.current = setTimeout(() => {
+      recentTimerRef.current = null
       setRecent((prev) => (prev[0] === nextRecent[0] && prev.length === nextRecent.length ? prev : nextRecent))
     }, 0)
   }, [])

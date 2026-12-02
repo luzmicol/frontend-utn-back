@@ -77,7 +77,8 @@ export default function PostCard({
   onUnbookmarked = null,
   defaultShowComments = false,
   viewerPosts = null,
-  viewerIndex = null
+  viewerIndex = null,
+  priority = false
 }) {
   const { user } = useAuth()
   const postViewer = usePostViewer()
@@ -101,6 +102,7 @@ export default function PostCard({
 
   const postImages = getPostImages(post)
   const safeCarouselIndex = postImages.length > 0 ? Math.min(carouselIndex, postImages.length - 1) : 0
+  const isCarouselPriority = priority && safeCarouselIndex === 0
 
   useEffect(() => {
     editNewImagesRef.current = editNewImages
@@ -602,7 +604,8 @@ export default function PostCard({
                   className='post-card__image'
                   width={postImages[0].width > 0 ? postImages[0].width : undefined}
                   height={postImages[0].height > 0 ? postImages[0].height : undefined}
-                  loading='lazy'
+                  loading={priority ? 'eager' : 'lazy'}
+                  fetchPriority={priority ? 'high' : 'auto'}
                   decoding='async'
                   onError={() =>
                     setFailedImageUrls((prev) => new Set(prev).add(postImages[0].url))
@@ -646,7 +649,8 @@ export default function PostCard({
                     className='post-card__image'
                     width={postImages[safeCarouselIndex].width > 0 ? postImages[safeCarouselIndex].width : undefined}
                     height={postImages[safeCarouselIndex].height > 0 ? postImages[safeCarouselIndex].height : undefined}
-                    loading='lazy'
+                    loading={isCarouselPriority ? 'eager' : 'lazy'}
+                    fetchPriority={isCarouselPriority ? 'high' : 'auto'}
                     decoding='async'
                     onError={() =>
                       setFailedImageUrls((prev) =>

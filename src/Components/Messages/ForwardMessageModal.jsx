@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Forward, Search, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { getConversations, sendMessage } from '../../services/conversationService'
@@ -15,6 +15,13 @@ export default function ForwardMessageModal({ message, onClose, onForwarded }) {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
+  const closeTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -105,7 +112,9 @@ export default function ForwardMessageModal({ message, onClose, onForwarded }) {
             : `Mensaje reenviado a ${succeeded} conversaciones.`
       )
 
-      setTimeout(() => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = setTimeout(() => {
+        closeTimerRef.current = null
         onClose()
       }, 800)
     } catch (err) {

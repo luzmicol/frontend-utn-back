@@ -303,6 +303,7 @@ export default function PostViewerModal() {
                 name={author?.nombre || 'Usuario'}
                 avatarUrl={author?.avatar_url}
                 size='sm'
+                priority
               />
               <div className='post-viewer__author-meta'>
                 <span className='post-viewer__author-name'>

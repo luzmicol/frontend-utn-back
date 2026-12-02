@@ -161,7 +161,16 @@ export default function ConversationView({
   const [highlightedId, setHighlightedId] = useState(null)
   const [copyToast, setCopyToast] = useState(null)
   const longPressTimerRef = useRef(null)
+  const copyToastTimerRef = useRef(null)
+  const highlightTimerRef = useRef(null)
   const touchStartPosRef = useRef({ x: 0, y: 0 })
+
+  useEffect(() => {
+    return () => {
+      if (copyToastTimerRef.current) clearTimeout(copyToastTimerRef.current)
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
+    }
+  }, [])
   const isGroup =
     conversation?.tipo === 'group' ||
     (Array.isArray(conversation?.miembros_grupo) && conversation.miembros_grupo.length > 0)
@@ -727,7 +736,11 @@ export default function ConversationView({
     }
 
     setCopyToast(copied ? 'Mensaje copiado' : 'No se pudo copiar al portapapeles')
-    setTimeout(() => setCopyToast(null), 1800)
+    if (copyToastTimerRef.current) clearTimeout(copyToastTimerRef.current)
+    copyToastTimerRef.current = setTimeout(() => {
+      copyToastTimerRef.current = null
+      setCopyToast(null)
+    }, 1800)
   }
 
   function handleJumpToMessage(targetId) {
@@ -736,7 +749,9 @@ export default function ConversationView({
     if (!targetEl) return
     targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
     setHighlightedId(targetId)
-    setTimeout(() => {
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
+    highlightTimerRef.current = setTimeout(() => {
+      highlightTimerRef.current = null
       setHighlightedId((prev) => (prev === targetId ? null : prev))
     }, 1500)
   }
@@ -809,7 +824,7 @@ export default function ConversationView({
         {isGroup ? (
           <div className='chat-view__group-header'>
             {conversation.imagen_url ? (
-              <Avatar name={conversation.nombre || 'Grupo'} avatarUrl={conversation.imagen_url} size='sm' />
+              <Avatar name={conversation.nombre || 'Grupo'} avatarUrl={conversation.imagen_url} size='sm' priority />
             ) : (
               <span className='group-avatar-fallback' aria-hidden='true'>
                 <Users size={18} />
@@ -836,7 +851,7 @@ export default function ConversationView({
           </div>
         ) : otherUser && (
           <Link to={`/users/${otherUser._id}`} className='chat-view__user'>
-            <Avatar name={otherUser.nombre} avatarUrl={otherUser.avatar_url} size='sm' />
+            <Avatar name={otherUser.nombre} avatarUrl={otherUser.avatar_url} size='sm' priority />
             <div className='chat-view__user-meta'>
               <span className='chat-view__name'>{otherUser.nombre}</span>
               {otherUser.username && (

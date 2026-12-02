@@ -611,6 +611,10 @@ export default function ExploreScreen() {
               src={community.imagen_url}
               alt={community.nombre}
               className='explore-community-card__img'
+              width={38}
+              height={38}
+              loading='lazy'
+              decoding='async'
             />
           ) : (
             <span className='explore-community-card__icon' aria-hidden='true'>

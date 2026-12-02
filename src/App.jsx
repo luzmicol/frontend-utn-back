@@ -30,32 +30,37 @@ function RouteFallback() {
 
 const App = () => {
   return (
-    <Suspense fallback={<RouteFallback />}>
-      <Routes>
-        <Route element={<AuthMiddleware />}>
-          <Route element={<AppLayout />}>
-            <Route path='/' element={<FeedScreen />} />
-            <Route path='/posts/:post_id' element={<PostDetailScreen />} />
-            <Route path='/explore' element={<ExploreScreen />} />
-            <Route path='/communities' element={<CommunitiesScreen />} />
-            <Route path='/communities/:community_id' element={<CommunityDetailScreen />} />
-            <Route path='/messages' element={<MessagesScreen />} />
-            <Route path='/notifications' element={<NotificationsScreen />} />
-            <Route path='/profile' element={<ProfileScreen />} />
-            <Route path='/users/:user_id' element={<ProfileScreen />} />
-            <Route path='/settings' element={<SettingsScreen />} />
-          </Route>
+    <Routes>
+      <Route element={<AuthMiddleware />}>
+        <Route element={<AppLayout />}>
+          <Route path='/' element={<FeedScreen />} />
+          <Route path='/posts/:post_id' element={<PostDetailScreen />} />
+          <Route path='/explore' element={<ExploreScreen />} />
+          <Route path='/communities' element={<CommunitiesScreen />} />
+          <Route path='/communities/:community_id' element={<CommunityDetailScreen />} />
+          <Route path='/messages' element={<MessagesScreen />} />
+          <Route path='/notifications' element={<NotificationsScreen />} />
+          <Route path='/profile' element={<ProfileScreen />} />
+          <Route path='/users/:user_id' element={<ProfileScreen />} />
+          <Route path='/settings' element={<SettingsScreen />} />
         </Route>
+      </Route>
 
-        <Route path='/login' element={<LoginScreen />} />
-        <Route path='/register' element={<RegisterScreen />} />
-        <Route path='/forgot-password' element={<ForgotPasswordScreen />} />
-        <Route path='/reset-password' element={<ResetPasswordScreen />} />
-        <Route path='/verify-email' element={<VerifyEmailScreen />} />
-        <Route path='/resend-email-verification' element={<ResendEmailVerificationScreen />} />
-        <Route path='*' element={<NotFoundScreen />} />
-      </Routes>
-    </Suspense>
+      <Route path='/login' element={<LoginScreen />} />
+      <Route path='/register' element={<RegisterScreen />} />
+      <Route path='/forgot-password' element={<ForgotPasswordScreen />} />
+      <Route path='/reset-password' element={<ResetPasswordScreen />} />
+      <Route path='/verify-email' element={<VerifyEmailScreen />} />
+      <Route path='/resend-email-verification' element={<ResendEmailVerificationScreen />} />
+      <Route
+        path='*'
+        element={
+          <Suspense fallback={<RouteFallback />}>
+            <NotFoundScreen />
+          </Suspense>
+        }
+      />
+    </Routes>
   )
 }
 

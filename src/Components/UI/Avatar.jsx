@@ -15,11 +15,11 @@ function getInitials(name = '') {
   return (parts[0][0] + parts[1][0]).toUpperCase()
 }
 
-export default function Avatar({ name = '', avatarUrl = '', size = 'md' }) {
+export default function Avatar({ name = '', avatarUrl = '', size = 'md', priority }) {
   const [failedUrl, setFailedUrl] = useState('')
   const showImage = Boolean(avatarUrl) && failedUrl !== avatarUrl
   const px = SIZE_PX[size] || SIZE_PX.md
-  const isPriority = size === 'lg'
+  const isPriority = priority ?? size === 'lg'
 
   return (
     <span className={`loop-avatar loop-avatar--${size}`} aria-hidden='true'>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, LogOut, Menu, PenSquare, Settings, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -10,6 +10,14 @@ import Sidebar from './Sidebar'
 import { NAV_ITEMS } from './navItems'
 import LogoutConfirmModal from './LogoutConfirmModal'
 import './AppLayout.css'
+
+function RouteFallback() {
+  return (
+    <div className='loop-empty'>
+      <p className='loop-empty__text'>Cargando...</p>
+    </div>
+  )
+}
 
 export default function AppLayout() {
   const { logout } = useAuth()
@@ -159,7 +167,9 @@ export default function AppLayout() {
                 : ''
           }`}
         >
-          <Outlet />
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
 
