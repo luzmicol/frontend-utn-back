@@ -192,21 +192,26 @@
 
   .app-layout__main--messages {
     position: fixed;
-    top: var(--chat-viewport-top, 0px);
+    top: 0;
     left: 0;
     right: 0;
+    bottom: 0;
     height: var(--chat-viewport-height, 100dvh);
     overflow: hidden;
     overscroll-behavior: none;
   }
 
-  html.chat-keyboard-open .app-layout__main--messages {
-    padding-bottom: 0;
+  html.chat-route-active .app-layout__main--messages {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
-  html.chat-keyboard-open .mobile-nav,
-  html.chat-route-active .app-layout:has(.chat-view__input:focus) .mobile-nav {
+  html.chat-route-active .mobile-nav,
+  html.chat-keyboard-open .mobile-nav {
     display: none;
+  }
+
+  html.chat-keyboard-open .app-layout__main--messages {
+    padding-bottom: 0;
   }
 }
 

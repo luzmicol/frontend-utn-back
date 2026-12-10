@@ -204,7 +204,7 @@ export default function ConversationView({
     const diagNoClass = diagParam === 'no-class'
     const diagNoAutoscroll = diagParam === 'no-autoscroll'
 
-    if (diagNoKbJs) {
+    if (diagNoKbJs || isMobileSafari()) {
       return () => {
         root.style.removeProperty('--chat-viewport-height')
         root.style.removeProperty('--chat-viewport-top')
@@ -855,6 +855,10 @@ export default function ConversationView({
       })
       const created = res.data?.message
       setText('')
+      if (socket && isConnected && conversation?._id) {
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+        socket.emit('typing:stop', { conversation_id: conversation._id })
+      }
       setReplyingTo(null)
       if (created) {
         forceScrollBottomRef.current = true
@@ -939,11 +943,7 @@ export default function ConversationView({
             <Avatar name={otherUser.nombre} avatarUrl={otherUser.avatar_url} size='sm' priority />
             <div className='chat-view__user-meta'>
               <span className='chat-view__name'>{otherUser.nombre}</span>
-              {Object.keys(typingUsers).length > 0 ? (
-                <span className='chat-view__username' style={{ color: 'var(--primary-soft, #a78bfa)' }}>
-                  escribiendo...
-                </span>
-              ) : onlineUsers[String(otherUser._id)]?.online ? (
+              {onlineUsers[String(otherUser._id)]?.online ? (
                 <span className='chat-view__username' style={{ color: '#4ade80' }}>
                   En línea
                 </span>
@@ -1159,6 +1159,13 @@ export default function ConversationView({
               </div>
             )
           })}
+          {Object.keys(typingUsers).length > 0 && (
+            <div className='chat-typing-bubble' aria-label='Escribiendo' role='status'>
+              <span className='chat-typing-dot' />
+              <span className='chat-typing-dot' />
+              <span className='chat-typing-dot' />
+            </div>
+          )}
         </div>
       </div>
 
@@ -1223,7 +1230,22 @@ export default function ConversationView({
           className='chat-view__input'
           placeholder='Escribi un mensaje...'
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value
+            setText(val)
+            if (socket && isConnected && conversation?._id) {
+              if (val.trim()) {
+                socket.emit('typing:start', { conversation_id: conversation._id })
+                if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+                typingTimeoutRef.current = setTimeout(() => {
+                  socket.emit('typing:stop', { conversation_id: conversation._id })
+                }, 2000)
+              } else {
+                if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+                socket.emit('typing:stop', { conversation_id: conversation._id })
+              }
+            }
+          }}
           onKeyDown={handleKeyDown}
           maxLength={MAX_MESSAGE_LENGTH}
           rows={1}
