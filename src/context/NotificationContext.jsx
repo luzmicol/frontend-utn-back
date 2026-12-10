@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
+import { useSocket } from './SocketContext'
 import { getUnreadCount } from '../services/notificationService'
 
 const NotificationContext = createContext(null)
@@ -7,6 +8,7 @@ const POLL_INTERVAL_MS = 15000
 
 export function NotificationProvider({ children }) {
   const { user } = useAuth()
+  const { socket, isConnected } = useSocket()
   const userId = user?._id || null
   const [unreadCount, setUnreadCount] = useState(0)
   const inFlightRef = useRef(false)
@@ -27,6 +29,17 @@ export function NotificationProvider({ children }) {
       inFlightRef.current = false
     }
   }, [userId])
+
+  useEffect(() => {
+    if (!userId || !socket || !isConnected) return
+    const handleNewNotification = () => {
+      setUnreadCount((prev) => prev + 1)
+    }
+    socket.on('notification:new', handleNewNotification)
+    return () => {
+      socket.off('notification:new', handleNewNotification)
+    }
+  }, [userId, socket, isConnected])
 
   useEffect(() => {
     if (!userId) return
@@ -50,11 +63,13 @@ export function NotificationProvider({ children }) {
 
     pollUnread()
 
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        pollUnread()
-      }
-    }, POLL_INTERVAL_MS)
+    const interval = isConnected
+      ? null
+      : setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            pollUnread()
+          }
+        }, POLL_INTERVAL_MS)
 
     function handleVisibilityChange() {
       if (document.visibilityState === 'visible') {
@@ -66,10 +81,10 @@ export function NotificationProvider({ children }) {
 
     return () => {
       isMounted = false
-      clearInterval(interval)
+      if (interval) clearInterval(interval)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [userId])
+  }, [userId, isConnected])
 
   const decrementUnread = useCallback(() => {
     setUnreadCount((prev) => Math.max(0, prev - 1))

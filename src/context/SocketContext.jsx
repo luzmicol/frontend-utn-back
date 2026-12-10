@@ -6,9 +6,9 @@ import { getAuthToken } from '../services/apiClient'
 const SocketContext = createContext(null)
 
 function getSocketBaseUrl() {
-  const configured = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '')
+  const configured = (import.meta.env.VITE_APP_URL_BACKEND || '').trim().replace(/\/+$/, '')
   if (configured) return configured
-  return 'http://localhost:8080'
+  return import.meta.env.DEV ? 'http://localhost:8080' : ''
 }
 
 export function SocketProvider({ children }) {
@@ -20,7 +20,8 @@ export function SocketProvider({ children }) {
 
   useEffect(() => {
     const token = getAuthToken()
-    if (!user?._id || !token) {
+    const baseUrl = getSocketBaseUrl()
+    if (!user?._id || !token || !baseUrl) {
       if (socketRef.current) {
         socketRef.current.disconnect()
         socketRef.current = null
@@ -32,7 +33,7 @@ export function SocketProvider({ children }) {
       return
     }
 
-    const instance = io(getSocketBaseUrl(), {
+    const instance = io(baseUrl, {
       // WebSocket directo obligatorio para compatibilidad con Vercel Functions
       transports: ['websocket'],
       auth: { token },

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
+import { useSocket } from './SocketContext'
 import { getUnreadMessagesCount } from '../services/conversationService'
 
 const UnreadMessagesContext = createContext(null)
@@ -7,6 +8,7 @@ const POLL_INTERVAL_MS = 15000
 
 export function UnreadMessagesProvider({ children }) {
   const { user } = useAuth()
+  const { socket, isConnected } = useSocket()
   const userId = user?._id || null
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0)
   const inFlightRef = useRef(false)
@@ -27,6 +29,18 @@ export function UnreadMessagesProvider({ children }) {
       inFlightRef.current = false
     }
   }, [userId])
+
+  useEffect(() => {
+    if (!userId || !socket || !isConnected) return
+    const handleConversationUpdated = (payload) => {
+      if (payload?.sender_id && String(payload.sender_id) === String(userId)) return
+      refreshUnreadMessagesCount()
+    }
+    socket.on('conversation:updated', handleConversationUpdated)
+    return () => {
+      socket.off('conversation:updated', handleConversationUpdated)
+    }
+  }, [userId, socket, isConnected, refreshUnreadMessagesCount])
 
   useEffect(() => {
     if (!userId) return
@@ -50,11 +64,13 @@ export function UnreadMessagesProvider({ children }) {
 
     pollUnread()
 
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        pollUnread()
-      }
-    }, POLL_INTERVAL_MS)
+    const interval = isConnected
+      ? null
+      : setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            pollUnread()
+          }
+        }, POLL_INTERVAL_MS)
 
     function handleVisibilityChange() {
       if (document.visibilityState === 'visible') {
@@ -66,10 +82,10 @@ export function UnreadMessagesProvider({ children }) {
 
     return () => {
       isMounted = false
-      clearInterval(interval)
+      if (interval) clearInterval(interval)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [userId])
+  }, [userId, isConnected])
 
   const effectiveUnreadCount = user ? unreadMessagesCount : 0
 
