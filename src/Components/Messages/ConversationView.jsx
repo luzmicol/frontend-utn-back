@@ -138,7 +138,9 @@ export default function ConversationView({
   onGroupLeft
 }) {
   const { user: currentUser } = useAuth()
-  const { socket, isConnected } = useSocket()
+  const { socket, isConnected, onlineUsers, checkPresence } = useSocket()
+  const [typingUsers, setTypingUsers] = useState({})
+  const typingTimeoutRef = useRef(null)
   const { setUnreadCount } = useNotifications()
   const { setUnreadMessagesCount } = useUnreadMessages()
   const listRef = useRef(null)
@@ -202,9 +204,10 @@ export default function ConversationView({
     const diagNoClass = diagParam === 'no-class'
     const diagNoAutoscroll = diagParam === 'no-autoscroll'
 
-    if (diagNoKbJs || isMobileSafari()) {
+    if (diagNoKbJs) {
       return () => {
         root.style.removeProperty('--chat-viewport-height')
+        root.style.removeProperty('--chat-viewport-top')
         root.classList.remove('chat-keyboard-open')
         root.classList.remove('chat-route-active')
       }
@@ -234,8 +237,11 @@ export default function ConversationView({
       if (!diagNoHeight) {
         if (keyboardOpen) {
           root.style.setProperty('--chat-viewport-height', `${Math.round(currentHeight)}px`)
+          const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0
+          root.style.setProperty('--chat-viewport-top', `${offsetTop}px`)
         } else {
           root.style.removeProperty('--chat-viewport-height')
+          root.style.removeProperty('--chat-viewport-top')
         }
       }
 
@@ -286,6 +292,7 @@ export default function ConversationView({
       document.removeEventListener('focusin', handleFocusChange)
       document.removeEventListener('focusout', handleFocusChange)
       root.style.removeProperty('--chat-viewport-height')
+      root.style.removeProperty('--chat-viewport-top')
       root.classList.remove('chat-keyboard-open')
       root.classList.remove('chat-route-active')
     }
@@ -442,6 +449,9 @@ export default function ConversationView({
     if (!conversationId || !socket || !isConnected) return
 
     socket.emit('conversation:join', conversationId)
+    if (otherUser?._id) {
+      checkPresence([otherUser._id])
+    }
 
     const handleNewMessage = (payload) => {
       if (!payload?.message || String(payload.conversation_id) !== String(conversationId)) return
@@ -469,15 +479,36 @@ export default function ConversationView({
       )
     }
 
+    const handleTypingStart = (payload) => {
+      if (!payload?.user_id || String(payload.conversation_id) !== String(conversationId)) return
+      if (String(payload.user_id) === String(currentUser?._id)) return
+      setTypingUsers((prev) => ({ ...prev, [String(payload.user_id)]: payload.name || 'Alguien' }))
+    }
+
+    const handleTypingStop = (payload) => {
+      if (!payload?.user_id || String(payload.conversation_id) !== String(conversationId)) return
+      setTypingUsers((prev) => {
+        if (!prev[String(payload.user_id)]) return prev
+        const next = { ...prev }
+        delete next[String(payload.user_id)]
+        return next
+      })
+    }
+
     socket.on('message:new', handleNewMessage)
     socket.on('message:deleted', handleDeletedMessage)
     socket.on('conversation:read', handleRead)
+    socket.on('typing:start', handleTypingStart)
+    socket.on('typing:stop', handleTypingStop)
 
     return () => {
       socket.emit('conversation:leave', conversationId)
       socket.off('message:new', handleNewMessage)
       socket.off('message:deleted', handleDeletedMessage)
       socket.off('conversation:read', handleRead)
+      socket.off('typing:start', handleTypingStart)
+      socket.off('typing:stop', handleTypingStop)
+      setTypingUsers({})
     }
   }, [conversation?._id, socket, isConnected, currentUser?._id])
 
@@ -908,9 +939,17 @@ export default function ConversationView({
             <Avatar name={otherUser.nombre} avatarUrl={otherUser.avatar_url} size='sm' priority />
             <div className='chat-view__user-meta'>
               <span className='chat-view__name'>{otherUser.nombre}</span>
-              {otherUser.username && (
+              {Object.keys(typingUsers).length > 0 ? (
+                <span className='chat-view__username' style={{ color: 'var(--primary-soft, #a78bfa)' }}>
+                  escribiendo...
+                </span>
+              ) : onlineUsers[String(otherUser._id)]?.online ? (
+                <span className='chat-view__username' style={{ color: '#4ade80' }}>
+                  En línea
+                </span>
+              ) : otherUser.username ? (
                 <span className='chat-view__username'>@{otherUser.username}</span>
-              )}
+              ) : null}
             </div>
           </Link>
         )}
