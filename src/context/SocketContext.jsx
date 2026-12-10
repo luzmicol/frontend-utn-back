@@ -1,0 +1,105 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { io } from 'socket.io-client'
+import { useAuth } from './AuthContext'
+import { getAuthToken } from '../services/apiClient'
+
+const SocketContext = createContext(null)
+
+function getSocketBaseUrl() {
+  const configured = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '')
+  if (configured) return configured
+  return 'http://localhost:8080'
+}
+
+export function SocketProvider({ children }) {
+  const { user } = useAuth()
+  const socketRef = useRef(null)
+  const [socket, setSocket] = useState(null)
+  const [isConnected, setIsConnected] = useState(false)
+  const [onlineUsers, setOnlineUsers] = useState({})
+
+  useEffect(() => {
+    const token = getAuthToken()
+    if (!user?._id || !token) {
+      if (socketRef.current) {
+        socketRef.current.disconnect()
+        socketRef.current = null
+      }
+      Promise.resolve().then(() => {
+        setSocket(null)
+        setIsConnected(false)
+      })
+      return
+    }
+
+    const instance = io(getSocketBaseUrl(), {
+      // WebSocket directo obligatorio para compatibilidad con Vercel Functions
+      transports: ['websocket'],
+      auth: { token },
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 15000
+    })
+
+    socketRef.current = instance
+    Promise.resolve().then(() => setSocket(instance))
+
+    instance.on('connect', () => {
+      setIsConnected(true)
+    })
+
+    instance.on('disconnect', () => {
+      setIsConnected(false)
+    })
+
+    instance.on('connect_error', () => {
+      setIsConnected(false)
+    })
+
+    instance.on('presence:update', (payload) => {
+      if (!payload?.user_id) return
+      setOnlineUsers((prev) => ({
+        ...prev,
+        [String(payload.user_id)]: {
+          online: Boolean(payload.online),
+          last_seen: payload.last_seen || null
+        }
+      }))
+    })
+
+    return () => {
+      instance.disconnect()
+      if (socketRef.current === instance) {
+        socketRef.current = null
+      }
+      setIsConnected(false)
+    }
+  }, [user?._id])
+
+  const checkPresence = useCallback((userIds) => {
+    const current = socketRef.current
+    if (!current || !current.connected || !Array.isArray(userIds) || userIds.length === 0) return
+    current.emit('presence:check', userIds, (res) => {
+      if (res?.ok && res.statuses) {
+        setOnlineUsers((prev) => ({ ...prev, ...res.statuses }))
+      }
+    })
+  }, [])
+
+  return (
+    <SocketContext.Provider value={{ socket, isConnected, onlineUsers, checkPresence }}>
+      {children}
+    </SocketContext.Provider>
+  )
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useSocket() {
+  return useContext(SocketContext) || {
+    socket: null,
+    isConnected: false,
+    onlineUsers: {},
+    checkPresence: () => {}
+  }
+}

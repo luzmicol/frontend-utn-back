@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Check, CheckCheck, ChevronDown, Copy, Forward, Info, Reply, Send, Trash2, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { useSocket } from '../../context/SocketContext'
 import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
 import { invalidateCache } from '../../utils/memoryCache'
@@ -137,6 +138,7 @@ export default function ConversationView({
   onGroupLeft
 }) {
   const { user: currentUser } = useAuth()
+  const { socket, isConnected } = useSocket()
   const { setUnreadCount } = useNotifications()
   const { setUnreadMessagesCount } = useUnreadMessages()
   const listRef = useRef(null)
@@ -434,10 +436,55 @@ export default function ConversationView({
     }
   }, [loading, messages, scrollToBottom])
 
-  // Polling periodico de mensajes recientes cuando la pestaña esta visible
+  // Suscripcion en tiempo real con Socket.IO (join/leave + message:new / message:deleted / conversation:read)
   useEffect(() => {
     const conversationId = conversation?._id
-    if (!conversationId) return
+    if (!conversationId || !socket || !isConnected) return
+
+    socket.emit('conversation:join', conversationId)
+
+    const handleNewMessage = (payload) => {
+      if (!payload?.message || String(payload.conversation_id) !== String(conversationId)) return
+      setMessages((prev) => mergeMessagesUnique(prev, [payload.message]))
+      const senderId = String(payload.message.fk_id_remitente?._id || payload.message.fk_id_remitente || '')
+      if (senderId && senderId !== String(currentUser?._id) && document.visibilityState === 'visible') {
+        markConversationAsRead(conversationId).catch(() => {})
+      }
+    }
+
+    const handleDeletedMessage = (payload) => {
+      if (!payload?.message_id || String(payload.conversation_id) !== String(conversationId)) return
+      setMessages((prev) => prev.filter((m) => String(m._id) !== String(payload.message_id)))
+    }
+
+    const handleRead = (payload) => {
+      if (!payload?.user_id || String(payload.conversation_id) !== String(conversationId)) return
+      const readerId = String(payload.user_id)
+      setMessages((prev) =>
+        prev.map((m) => {
+          const readBy = Array.isArray(m.leido_por) ? m.leido_por.map(String) : []
+          if (readBy.includes(readerId)) return m
+          return { ...m, leido_por: [...(m.leido_por || []), readerId] }
+        })
+      )
+    }
+
+    socket.on('message:new', handleNewMessage)
+    socket.on('message:deleted', handleDeletedMessage)
+    socket.on('conversation:read', handleRead)
+
+    return () => {
+      socket.emit('conversation:leave', conversationId)
+      socket.off('message:new', handleNewMessage)
+      socket.off('message:deleted', handleDeletedMessage)
+      socket.off('conversation:read', handleRead)
+    }
+  }, [conversation?._id, socket, isConnected, currentUser?._id])
+
+  // Polling periodico de mensajes recientes cuando la pestaña esta visible (pausa automatica si Socket.IO esta conectado)
+  useEffect(() => {
+    const conversationId = conversation?._id
+    if (!conversationId || isConnected) return
 
     let isMounted = true
 
