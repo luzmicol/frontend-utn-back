@@ -4,6 +4,7 @@ import { Pencil, Trash2, Users, Check, X, MessageCircle, Repeat2, ImagePlus, Ima
 import { useAuth } from '../../context/AuthContext'
 import { usePostViewer } from '../../context/PostViewerContext'
 import { updatePost, deletePost, uploadPostImage } from '../../services/postService'
+import { hideModeratedContent } from '../../services/moderationService'
 import { preparePostImageFile } from '../../utils/imageOptimizer'
 import Alert from '../Alert/Alert'
 import Avatar from '../UI/Avatar'
@@ -83,8 +84,9 @@ export default function PostCard({
   const { user } = useAuth()
   const postViewer = usePostViewer()
   const isAuthor = Boolean(user?._id && post.fk_id_usuario?._id === user._id)
-  const isAdmin = Boolean(user?.rol === 'admin' || user?.role === 'admin' || user?.is_admin)
-  const canManagePost = isAuthor || isAdmin
+  const isModeratorOrAdmin = Boolean(user?.rol === 'admin' || user?.rol === 'moderator')
+  const canEditPost = isAuthor
+  const canManagePost = isAuthor || isModeratorOrAdmin
 
   const [openMenuPostId, setOpenMenuPostId] = useState(null)
   const menuOpen = openMenuPostId === post._id
@@ -324,7 +326,11 @@ export default function PostCard({
     try {
       setActionLoading(true)
       setActionError(null)
-      await deletePost(post._id)
+      if (isAuthor) {
+        await deletePost(post._id)
+      } else {
+        await hideModeratedContent('post', post._id, 'Publicación ocultada desde el feed por moderación')
+      }
       if (onPostDeleted) {
         onPostDeleted(post._id)
       }
@@ -401,26 +407,30 @@ export default function PostCard({
 
             {menuOpen && (
               <div className='post-card__menu' role='menu' aria-label='Acciones de la publicación'>
-                <button
-                  type='button'
-                  role='menuitem'
-                  className='post-card__menu-item'
-                  onClick={() => {
-                    setOpenMenuPostId(null)
-                    setEditContent(post.contenido || '')
-                    setEditKeptImages(getPostImages(post))
-                    for (const item of editNewImages) {
-                      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
-                    }
-                    setEditNewImages([])
-                    setActionError(null)
-                    setIsEditing(true)
-                  }}
-                >
-                  <Pencil size={15} strokeWidth={2} />
-                  <span>Editar publicación</span>
-                </button>
-                <div className='post-card__menu-divider' role='separator' />
+                {canEditPost && (
+                  <>
+                    <button
+                      type='button'
+                      role='menuitem'
+                      className='post-card__menu-item'
+                      onClick={() => {
+                        setOpenMenuPostId(null)
+                        setEditContent(post.contenido || '')
+                        setEditKeptImages(getPostImages(post))
+                        for (const item of editNewImages) {
+                          if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+                        }
+                        setEditNewImages([])
+                        setActionError(null)
+                        setIsEditing(true)
+                      }}
+                    >
+                      <Pencil size={15} strokeWidth={2} />
+                      <span>Editar publicación</span>
+                    </button>
+                    <div className='post-card__menu-divider' role='separator' />
+                  </>
+                )}
                 <button
                   type='button'
                   role='menuitem'
@@ -432,7 +442,7 @@ export default function PostCard({
                   }}
                 >
                   <Trash2 size={15} strokeWidth={2} />
-                  <span>Eliminar publicación</span>
+                  <span>{isAuthor ? 'Eliminar publicación' : 'Ocultar publicación (Moderación)'}</span>
                 </button>
               </div>
             )}
