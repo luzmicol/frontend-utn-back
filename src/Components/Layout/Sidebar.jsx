@@ -1,5 +1,6 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, PenSquare, LogOut } from 'lucide-react'
+import { Bell, PenSquare, LogOut, Shield } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
 import { useTheme } from '../../context/ThemeContext'
@@ -9,6 +10,8 @@ import './Sidebar.css'
 export default function Sidebar({ onLogoutRequest, onBrandClick }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { user } = useAuth()
+  const isStaff = user?.rol === 'moderator' || user?.rol === 'admin'
   const { unreadCount } = useNotifications()
   const { unreadMessagesCount } = useUnreadMessages()
   const { resolvedTheme } = useTheme()
@@ -74,6 +77,18 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
               <span className='sidebar__badge'>{badgeText}</span>
             )}
           </NavLink>
+
+          {isStaff && (
+            <NavLink
+              to='/moderation'
+              className={({ isActive }) =>
+                `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
+              }
+            >
+              <Shield size={20} strokeWidth={2} />
+              <span>Moderación</span>
+            </NavLink>
+          )}
         </nav>
 
         <button type='button' className='sidebar__cta' onClick={handleCreatePostClick}>

@@ -17,6 +17,7 @@ const MessagesScreen = lazy(() => import('./screens/MessagesScreen/MessagesScree
 const NotificationsScreen = lazy(() => import('./screens/NotificationsScreen/NotificationsScreen'))
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen/ProfileScreen'))
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen/SettingsScreen'))
+const ModerationScreen = lazy(() => import('./screens/ModerationScreen/ModerationScreen'))
 const PostDetailScreen = lazy(() => import('./screens/PostDetailScreen/PostDetailScreen'))
 const NotFoundScreen = lazy(() => import('./screens/NotFoundScreen/NotFoundScreen'))
 
@@ -43,6 +44,7 @@ const App = () => {
           <Route path='/profile' element={<ProfileScreen />} />
           <Route path='/users/:user_id' element={<ProfileScreen />} />
           <Route path='/settings' element={<SettingsScreen />} />
+          <Route path='/moderation' element={<ModerationScreen />} />
         </Route>
       </Route>
 

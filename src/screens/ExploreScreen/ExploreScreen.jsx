@@ -10,7 +10,7 @@ import {
   joinCommunity,
   leaveCommunity
 } from '../../services/communityService'
-import { invalidateCache } from '../../utils/memoryCache'
+import { fetchWithCache, getCachedData, invalidateCache } from '../../utils/memoryCache'
 import PostCard from '../../Components/Post/PostCard'
 import Avatar from '../../Components/UI/Avatar'
 import Alert from '../../Components/Alert/Alert'
@@ -190,40 +190,95 @@ export default function ExploreScreen() {
   useEffect(() => {
     if (activeTab !== 'for_you' || forYouLoadedRef.current) return
     let isMounted = true
+    const force = retryTick.for_you > 0
+    const usersKey = `explore:for-you:users:${currentUserId || 'anon'}`
+    const postsKey = 'explore:for-you:posts'
+
+    const cachedUsers = !force ? getCachedData(usersKey)?.data : null
+    const cachedAllComms = !force ? getCachedData('communities:all')?.data : null
+    const cachedMyComms = !force ? getCachedData('communities:me')?.data : null
+    const cachedPosts = !force ? getCachedData(postsKey)?.data : null
+    const hasAllCached = Boolean(cachedUsers && cachedAllComms && cachedMyComms && cachedPosts)
+
+    if (hasAllCached) {
+      const mySet = new Set(cachedMyComms.map((c) => String(c._id)))
+      const suggestedComms = cachedAllComms
+        .filter((c) => !mySet.has(String(c._id)))
+        .slice(0, FOR_YOU_COMMUNITIES_LIMIT)
+      setForYouPeople(cachedUsers)
+      setForYouCommunities(suggestedComms)
+      setForYouPosts(cachedPosts.posts)
+      setForYouPostsPage(1)
+      setForYouPostsHasMore(cachedPosts.hasMore)
+      setCommunities(cachedAllComms)
+      setMyCommunityIds(mySet)
+      communitiesLoadedRef.current = true
+    }
 
     async function loadForYou() {
       try {
-        setForYouLoading(true)
+        if (!hasAllCached) {
+          setForYouLoading(true)
+        }
         setForYouError(null)
-        const [usersRes, allCommsRes, myCommsRes, forYouPostsRes] = await Promise.all([
-          getUsers({ page: 1, limit: 10 }),
-          getCommunities(),
-          getMyCommunities(),
-          getForYouPosts({ page: 1, limit: FOR_YOU_POSTS_LIMIT })
+        const [fallbackUsers, allComms, myComms, forYouPostsPayload] = await Promise.all([
+          fetchWithCache(
+            usersKey,
+            async () => {
+              const usersRes = await getUsers({ page: 1, limit: 10 })
+              const rawUsers = (usersRes.data?.users ?? []).filter(
+                (u) => String(u._id) !== String(currentUserId)
+              )
+              const suggestedUsers = rawUsers
+                .filter((u) => !u.is_following)
+                .slice(0, FOR_YOU_PEOPLE_LIMIT)
+              return suggestedUsers.length > 0
+                ? suggestedUsers
+                : rawUsers.slice(0, FOR_YOU_PEOPLE_LIMIT)
+            },
+            { force }
+          ),
+          fetchWithCache(
+            'communities:all',
+            async () => {
+              const res = await getCommunities()
+              return res.data?.communities ?? []
+            },
+            { force }
+          ),
+          fetchWithCache(
+            'communities:me',
+            async () => {
+              const res = await getMyCommunities()
+              return res.data?.communities ?? []
+            },
+            { force }
+          ),
+          fetchWithCache(
+            postsKey,
+            async () => {
+              const res = await getForYouPosts({ page: 1, limit: FOR_YOU_POSTS_LIMIT })
+              return {
+                posts: res.data?.posts ?? [],
+                hasMore: Boolean(res.data?.pagination?.has_more)
+              }
+            },
+            { force }
+          )
         ])
 
         if (!isMounted) return
 
-        const rawUsers = (usersRes.data?.users ?? []).filter(
-          (u) => String(u._id) !== String(currentUserId)
-        )
-        const suggestedUsers = rawUsers.filter((u) => !u.is_following).slice(0, FOR_YOU_PEOPLE_LIMIT)
-        const fallbackUsers =
-          suggestedUsers.length > 0 ? suggestedUsers : rawUsers.slice(0, FOR_YOU_PEOPLE_LIMIT)
-
-        const allComms = allCommsRes.data?.communities ?? []
-        const myComms = myCommsRes.data?.communities ?? []
         const mySet = new Set(myComms.map((c) => String(c._id)))
-
         const suggestedComms = allComms
           .filter((c) => !mySet.has(String(c._id)))
           .slice(0, FOR_YOU_COMMUNITIES_LIMIT)
 
         setForYouPeople(fallbackUsers)
         setForYouCommunities(suggestedComms)
-        setForYouPosts(forYouPostsRes.data?.posts ?? [])
+        setForYouPosts(forYouPostsPayload.posts)
         setForYouPostsPage(1)
-        setForYouPostsHasMore(Boolean(forYouPostsRes.data?.pagination?.has_more))
+        setForYouPostsHasMore(forYouPostsPayload.hasMore)
 
         // Aprovechamos los datos de comunidades ya descargados
         setCommunities(allComms)
@@ -231,7 +286,7 @@ export default function ExploreScreen() {
         communitiesLoadedRef.current = true
         forYouLoadedRef.current = true
       } catch (err) {
-        if (isMounted) {
+        if (isMounted && !hasAllCached) {
           setForYouError(err.message || 'No se pudo cargar la sección Para vos.')
         }
       } finally {
@@ -249,20 +304,40 @@ export default function ExploreScreen() {
   useEffect(() => {
     if (activeTab !== 'trending' || trendingLoadedRef.current) return
     let isMounted = true
+    const force = retryTick.trending > 0
+    const cachedTrending = !force ? getCachedData('explore:trending')?.data : null
+
+    if (cachedTrending) {
+      setTrendingPosts(cachedTrending.posts)
+      setTrendingPage(1)
+      setTrendingHasMore(cachedTrending.hasMore)
+    }
 
     async function loadTrending() {
       try {
-        setTrendingLoading(true)
+        if (!cachedTrending) {
+          setTrendingLoading(true)
+        }
         setTrendingError(null)
-        const res = await getTrendingPosts({ page: 1, limit: TRENDING_PAGE_LIMIT })
+        const payload = await fetchWithCache(
+          'explore:trending',
+          async () => {
+            const res = await getTrendingPosts({ page: 1, limit: TRENDING_PAGE_LIMIT })
+            return {
+              posts: res.data?.posts ?? [],
+              hasMore: Boolean(res.data?.pagination?.has_more)
+            }
+          },
+          { force }
+        )
         if (!isMounted) return
 
-        setTrendingPosts(res.data?.posts ?? [])
+        setTrendingPosts(payload.posts)
         setTrendingPage(1)
-        setTrendingHasMore(Boolean(res.data?.pagination?.has_more))
+        setTrendingHasMore(payload.hasMore)
         trendingLoadedRef.current = true
       } catch (err) {
-        if (isMounted) {
+        if (isMounted && !cachedTrending) {
           setTrendingError(err.message || 'No se pudieron cargar las tendencias.')
         }
       } finally {
@@ -283,27 +358,65 @@ export default function ExploreScreen() {
     let isMounted = true
     const reqId = ++peopleRequestIdRef.current
     const requestQuery = debouncedPeopleQuery
+    const isDefaultQuery = requestQuery === ''
+    const force = retryTick.people > 0
+    const defaultPeopleKey = `explore:people:default:${currentUserId || 'anon'}`
+    const cachedPeople = isDefaultQuery && !force ? getCachedData(defaultPeopleKey)?.data : null
+
+    if (cachedPeople) {
+      setPeople(cachedPeople.people)
+      setPeoplePage(1)
+      setPeopleHasMore(cachedPeople.hasMore)
+    }
 
     async function loadPeople() {
       try {
-        setPeopleLoading(true)
+        if (!cachedPeople) {
+          setPeopleLoading(true)
+        }
         setPeopleError(null)
-        const res = await getUsers({
-          page: 1,
-          limit: PEOPLE_PAGE_LIMIT,
-          q: requestQuery
-        })
+        const payload = isDefaultQuery
+          ? await fetchWithCache(
+              defaultPeopleKey,
+              async () => {
+                const res = await getUsers({
+                  page: 1,
+                  limit: PEOPLE_PAGE_LIMIT,
+                  q: ''
+                })
+                const list = (res.data?.users ?? []).filter(
+                  (u) => String(u._id) !== String(currentUserId)
+                )
+                return {
+                  people: list,
+                  hasMore: Boolean(res.data?.pagination?.has_more)
+                }
+              },
+              { force }
+            )
+          : await (async () => {
+              const res = await getUsers({
+                page: 1,
+                limit: PEOPLE_PAGE_LIMIT,
+                q: requestQuery
+              })
+              const list = (res.data?.users ?? []).filter(
+                (u) => String(u._id) !== String(currentUserId)
+              )
+              return {
+                people: list,
+                hasMore: Boolean(res.data?.pagination?.has_more)
+              }
+            })()
+
         if (!isMounted || peopleRequestIdRef.current !== reqId) return
 
-        const list = (res.data?.users ?? []).filter(
-          (u) => String(u._id) !== String(currentUserId)
-        )
-        setPeople(list)
+        setPeople(payload.people)
         setPeoplePage(1)
-        setPeopleHasMore(Boolean(res.data?.pagination?.has_more))
+        setPeopleHasMore(payload.hasMore)
         peopleLoadedQueryRef.current = requestQuery
       } catch (err) {
-        if (isMounted && peopleRequestIdRef.current === reqId) {
+        if (isMounted && peopleRequestIdRef.current === reqId && !cachedPeople) {
           setPeopleError(err.message || 'No se pudieron cargar las personas.')
         }
       } finally {
@@ -323,19 +436,47 @@ export default function ExploreScreen() {
   useEffect(() => {
     if (activeTab !== 'communities' || communitiesLoadedRef.current) return
     let isMounted = true
+    const force = retryTick.communities > 0
+    const cachedAll = !force ? getCachedData('communities:all')?.data : null
+    const cachedMe = !force ? getCachedData('communities:me')?.data : null
+    const hasCached = Boolean(cachedAll && cachedMe)
+
+    if (hasCached) {
+      setCommunities(cachedAll)
+      setMyCommunityIds(new Set(cachedMe.map((c) => String(c._id))))
+    }
 
     async function loadCommunities() {
       try {
-        setCommunitiesLoading(true)
+        if (!hasCached) {
+          setCommunitiesLoading(true)
+        }
         setCommunitiesError(null)
-        const [allRes, myRes] = await Promise.all([getCommunities(), getMyCommunities()])
+        const [allComms, myComms] = await Promise.all([
+          fetchWithCache(
+            'communities:all',
+            async () => {
+              const res = await getCommunities()
+              return res.data?.communities ?? []
+            },
+            { force }
+          ),
+          fetchWithCache(
+            'communities:me',
+            async () => {
+              const res = await getMyCommunities()
+              return res.data?.communities ?? []
+            },
+            { force }
+          )
+        ])
         if (!isMounted) return
 
-        setCommunities(allRes.data?.communities ?? [])
-        setMyCommunityIds(new Set((myRes.data?.communities ?? []).map((c) => String(c._id))))
+        setCommunities(allComms)
+        setMyCommunityIds(new Set(myComms.map((c) => String(c._id))))
         communitiesLoadedRef.current = true
       } catch (err) {
-        if (isMounted) {
+        if (isMounted && !hasCached) {
           setCommunitiesError(err.message || 'No se pudieron cargar las comunidades.')
         }
       } finally {
@@ -423,7 +564,11 @@ export default function ExploreScreen() {
 
       setPeople(updateList)
       setForYouPeople(updateList)
+      invalidateCache(`profile:follows:${id}:`)
+      invalidateCache('explore:for-you:users:')
+      invalidateCache('explore:people:')
       if (currentUserId) {
+        invalidateCache(`profile:follows:${currentUserId}:`)
         invalidateCache(`suggestions:following:${currentUserId}`)
       }
       if (nextFollowing) {

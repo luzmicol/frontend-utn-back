@@ -33,7 +33,18 @@ export function clearAllCache() {
   inFlightRequests.clear()
 }
 
-export async function fetchWithCache(key, fetcher, { ttlMs = DEFAULT_TTL_MS } = {}) {
+export async function fetchWithCache(
+  key,
+  fetcher,
+  { ttlMs = DEFAULT_TTL_MS, force = false } = {}
+) {
+  if (!force) {
+    const cached = getCachedData(key)
+    if (cached && cached.isFresh) {
+      return cached.data
+    }
+  }
+
   if (inFlightRequests.has(key)) {
     return inFlightRequests.get(key)
   }

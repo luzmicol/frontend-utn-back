@@ -108,13 +108,20 @@ function reconcilePolledMessages(existing, polledMessages, { isCompleteConversat
   }
 
   const sortedPolled = sortMessagesChronologically(polledMessages)
-  const windowStartTime = new Date(sortedPolled[0].fecha_creacion).getTime()
+  const windowStartMsg = sortedPolled[0]
+  const windowStartTime = new Date(windowStartMsg.fecha_creacion).getTime()
+  const windowStartId = String(windowStartMsg._id)
 
-  // Conservamos el historial anterior a la ventana consultada y reconciliamos
-  // cualquier mensaje eliminado dentro de la ventana más reciente.
-  const keptOlder = existing.filter(
-    (m) => new Date(m.fecha_creacion).getTime() < windowStartTime
-  )
+  // Conservamos el historial anterior a la ventana consultada (desempatando por _id
+  // para evitar perder mensajes con el mismo milisegundo) y reconciliamos eliminados.
+  const keptOlder = existing.filter((m) => {
+    const t = new Date(m.fecha_creacion).getTime()
+    if (t < windowStartTime) return true
+    if (t === windowStartTime) {
+      return String(m._id) < windowStartId
+    }
+    return false
+  })
 
   return mergeMessagesUnique(keptOlder, sortedPolled)
 }

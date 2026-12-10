@@ -1,6 +1,12 @@
 import { apiRequest } from './apiClient'
 import { invalidateCache } from '../utils/memoryCache'
 
+function invalidatePostRelatedCaches() {
+  invalidateCache('profile:posts:')
+  invalidateCache('explore:for-you:posts')
+  invalidateCache('explore:trending')
+}
+
 export async function getPosts({ user_id, community_id, page, limit, fresh = false } = {}) {
   const params = new URLSearchParams()
   if (user_id) params.set('user_id', user_id)
@@ -48,10 +54,12 @@ export async function createPost(contenido, fk_id_comunidad = null, imageFiles =
       formData.append('imagenes', file)
     }
 
-    return await apiRequest('/api/posts', {
+    const response = await apiRequest('/api/posts', {
       method: 'POST',
       body: formData
     })
+    invalidatePostRelatedCaches()
+    return response
   }
 
   const body = { contenido }
@@ -62,10 +70,12 @@ export async function createPost(contenido, fk_id_comunidad = null, imageFiles =
     body.uploaded_images = uploadedImages
   }
 
-  return await apiRequest('/api/posts', {
+  const response = await apiRequest('/api/posts', {
     method: 'POST',
     body
   })
+  invalidatePostRelatedCaches()
+  return response
 }
 
 export async function updatePost(
@@ -93,10 +103,12 @@ export async function updatePost(
       formData.append('remove_image', 'true')
     }
 
-    return await apiRequest('/api/posts/' + post_id, {
+    const response = await apiRequest('/api/posts/' + post_id, {
       method: 'PUT',
       body: formData
     })
+    invalidatePostRelatedCaches()
+    return response
   }
 
   const body = { contenido }
@@ -107,16 +119,20 @@ export async function updatePost(
     body.uploaded_images = uploadedImages
   }
 
-  return await apiRequest('/api/posts/' + post_id, {
+  const response = await apiRequest('/api/posts/' + post_id, {
     method: 'PUT',
     body
   })
+  invalidatePostRelatedCaches()
+  return response
 }
 
 export async function deletePost(post_id) {
-  return await apiRequest('/api/posts/' + post_id, {
+  const response = await apiRequest('/api/posts/' + post_id, {
     method: 'DELETE'
   })
+  invalidatePostRelatedCaches()
+  return response
 }
 
 export async function getPostLikes(post_id) {

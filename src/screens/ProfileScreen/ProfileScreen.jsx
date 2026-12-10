@@ -19,7 +19,7 @@ import {
 } from '../../services/userService'
 import { getPosts } from '../../services/postService'
 import { prepareAvatarFile } from '../../utils/imageOptimizer'
-import { invalidateCache } from '../../utils/memoryCache'
+import { fetchWithCache, getCachedData, invalidateCache } from '../../utils/memoryCache'
 import Avatar from '../../Components/UI/Avatar'
 import PostCard from '../../Components/Post/PostCard'
 import Alert from '../../Components/Alert/Alert'
@@ -150,12 +150,20 @@ export default function ProfileScreen() {
     let isMounted = true
 
     async function loadProfile() {
+      const viewerId = currentUser?._id || 'anon'
+      const userCacheKey = `profile:user:${targetUserId}`
+      const postsCacheKey = `profile:posts:${targetUserId}`
+      const followsCacheKey = `profile:follows:${targetUserId}:${viewerId}`
+
+      const cachedUser = !isOwnRoute ? getCachedData(userCacheKey)?.data : null
+      const cachedPosts = getCachedData(postsCacheKey)?.data
+      const cachedFollows = getCachedData(followsCacheKey)?.data
+
       setError(null)
       setFollowError(null)
       setActiveTab('posts')
       setIsEditing(false)
       setEditSuccess(null)
-      setLoadingPosts(true)
       setReposts([])
       setRepostsLoaded(false)
       setLoadingReposts(false)
@@ -170,17 +178,48 @@ export default function ProfileScreen() {
 
       if (isOwnRoute) {
         setLoadingProfile(false)
+      } else if (cachedUser) {
+        setProfile(cachedUser)
+        setLoadingProfile(false)
       } else {
         setProfile(null)
         setLoadingProfile(true)
-        getUserById(targetUserId)
-          .then((res) => {
+      }
+
+      if (cachedPosts) {
+        setPosts(cachedPosts.posts)
+        setPostsPage(1)
+        setHasMorePosts(cachedPosts.hasMore)
+        setLoadingPosts(false)
+      } else {
+        setPosts([])
+        setPostsPage(1)
+        setHasMorePosts(false)
+        setLoadingPosts(true)
+      }
+
+      if (cachedFollows) {
+        setFollowers(cachedFollows.followers)
+        setFollowing(cachedFollows.following)
+        setIsFollowing(Boolean(cachedFollows.isFollowing))
+      } else {
+        setFollowers([])
+        setFollowing([])
+        setIsFollowing(false)
+      }
+
+      if (!isOwnRoute) {
+        fetchWithCache(userCacheKey, async () => {
+          const res = await getUserById(targetUserId)
+          return res.data?.user ?? null
+        })
+          .then((userData) => {
             if (isMounted) {
-              setProfile(res.data?.user ?? null)
+              setProfile(userData)
             }
           })
           .catch((err) => {
-            if (isMounted) {
+            if (isMounted && !cachedUser) {
               setError(err.message || 'No se pudo cargar el perfil.')
             }
           })
@@ -191,15 +230,21 @@ export default function ProfileScreen() {
           })
       }
 
-      getPosts({ user_id: targetUserId, page: 1, limit: 20 })
-        .then((postsRes) => {
+      fetchWithCache(postsCacheKey, async () => {
+        const postsRes = await getPosts({ user_id: targetUserId, page: 1, limit: 20 })
+        return {
+          posts: postsRes.data?.posts ?? [],
+          hasMore: Boolean(postsRes.data?.pagination?.has_more)
+        }
+      })
+        .then((postsPayload) => {
           if (!isMounted) return
-          setPosts(postsRes.data?.posts ?? [])
+          setPosts(postsPayload.posts)
           setPostsPage(1)
-          setHasMorePosts(Boolean(postsRes.data?.pagination?.has_more))
+          setHasMorePosts(postsPayload.hasMore)
         })
         .catch(() => {
-          if (!isMounted) return
+          if (!isMounted || cachedPosts) return
           setPosts([])
           setHasMorePosts(false)
         })
@@ -207,27 +252,29 @@ export default function ProfileScreen() {
           if (isMounted) setLoadingPosts(false)
         })
 
-      const followRequests = [
-        getFollowers(targetUserId),
-        getFollowing(targetUserId)
-      ]
-      if (!isOwnRoute) {
-        followRequests.push(getFollowStatus(targetUserId))
-      }
-
-      Promise.all(followRequests)
-        .then(([followersRes, followingRes, statusRes]) => {
+      fetchWithCache(followsCacheKey, async () => {
+        const followRequests = [
+          getFollowers(targetUserId),
+          getFollowing(targetUserId)
+        ]
+        if (!isOwnRoute) {
+          followRequests.push(getFollowStatus(targetUserId))
+        }
+        const [followersRes, followingRes, statusRes] = await Promise.all(followRequests)
+        return {
+          followers: followersRes.data?.followers ?? [],
+          following: followingRes.data?.following ?? [],
+          isFollowing: !isOwnRoute && statusRes ? Boolean(statusRes.data?.is_following) : false
+        }
+      })
+        .then((followsPayload) => {
           if (!isMounted) return
-          setFollowers(followersRes.data?.followers ?? [])
-          setFollowing(followingRes.data?.following ?? [])
-          if (!isOwnRoute && statusRes) {
-            setIsFollowing(Boolean(statusRes.data?.is_following))
-          } else {
-            setIsFollowing(false)
-          }
+          setFollowers(followsPayload.followers)
+          setFollowing(followsPayload.following)
+          setIsFollowing(followsPayload.isFollowing)
         })
         .catch(() => {
-          if (!isMounted) return
+          if (!isMounted || cachedFollows) return
           setFollowers([])
           setFollowing([])
         })
@@ -480,6 +527,9 @@ export default function ProfileScreen() {
 
       syncUpdatedUser(latestUser)
       invalidateCache('feed:posts')
+      if (currentUser?._id) {
+        invalidateCache(`profile:user:${currentUser._id}`)
+      }
       setSelectedFile(null)
       if (previewUrl) URL.revokeObjectURL(previewUrl)
       setPreviewUrl('')
@@ -526,7 +576,11 @@ export default function ProfileScreen() {
         }
       }
       invalidateCache('feed:posts')
+      invalidateCache(`profile:follows:${targetUserId}:`)
+      invalidateCache('explore:for-you:users:')
+      invalidateCache('explore:people:')
       if (currentUser?._id) {
+        invalidateCache(`profile:follows:${currentUser._id}:`)
         invalidateCache(`suggestions:following:${currentUser._id}`)
       }
     } catch (err) {
