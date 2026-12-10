@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { Bookmark, Calendar, Camera, FileText, Pencil, Repeat2, Trash2, UserCheck, UserPlus, Users, X } from 'lucide-react'
+import { Bookmark, Calendar, Camera, FileText, Flag, Pencil, Repeat2, Trash2, UserCheck, UserPlus, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import {
   checkUsernameAvailability,
@@ -23,6 +23,7 @@ import { fetchWithCache, getCachedData, invalidateCache } from '../../utils/memo
 import Avatar from '../../Components/UI/Avatar'
 import PostCard from '../../Components/Post/PostCard'
 import Alert from '../../Components/Alert/Alert'
+import ReportModal from '../../Components/Moderation/ReportModal'
 import './ProfileScreen.css'
 
 const USERNAME_REGEX = /^[a-z0-9._]{3,30}$/
@@ -71,6 +72,8 @@ export default function ProfileScreen() {
   const [followers, setFollowers] = useState([])
   const [following, setFollowing] = useState([])
   const [isFollowing, setIsFollowing] = useState(false)
+  const [followsMe, setFollowsMe] = useState(false)
+  const [showReportModal, setShowReportModal] = useState(false)
 
   const [activeTab, setActiveTab] = useState('posts')
   const [loadingProfile, setLoadingProfile] = useState(!isOwnRoute)
@@ -202,10 +205,12 @@ export default function ProfileScreen() {
         setFollowers(cachedFollows.followers)
         setFollowing(cachedFollows.following)
         setIsFollowing(Boolean(cachedFollows.isFollowing))
+        setFollowsMe(Boolean(cachedFollows.followsMe))
       } else {
         setFollowers([])
         setFollowing([])
         setIsFollowing(false)
+        setFollowsMe(false)
       }
 
       if (!isOwnRoute) {
@@ -264,7 +269,8 @@ export default function ProfileScreen() {
         return {
           followers: followersRes.data?.followers ?? [],
           following: followingRes.data?.following ?? [],
-          isFollowing: !isOwnRoute && statusRes ? Boolean(statusRes.data?.is_following) : false
+          isFollowing: !isOwnRoute && statusRes ? Boolean(statusRes.data?.is_following) : false,
+          followsMe: !isOwnRoute && statusRes ? Boolean(statusRes.data?.follows_me) : false
         }
       })
         .then((followsPayload) => {
@@ -272,6 +278,7 @@ export default function ProfileScreen() {
           setFollowers(followsPayload.followers)
           setFollowing(followsPayload.following)
           setIsFollowing(followsPayload.isFollowing)
+          setFollowsMe(Boolean(followsPayload.followsMe))
         })
         .catch(() => {
           if (!isMounted || cachedFollows) return
@@ -734,21 +741,50 @@ export default function ProfileScreen() {
                   </button>
                 )
               ) : (
-                <button
-                  type='button'
-                  className={`profile-follow-btn${isFollowing ? ' profile-follow-btn--following' : ''}`}
-                  onClick={handleToggleFollow}
-                  disabled={followBusy}
-                >
-                  {isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
-                  <span>
-                    {followBusy
-                      ? 'Actualizando...'
-                      : isFollowing
-                        ? 'Dejar de seguir'
-                        : 'Seguir'}
-                  </span>
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {followsMe && !isFollowing && (
+                    <span
+                      style={{
+                        fontSize: '0.78rem',
+                        padding: '0.2rem 0.55rem',
+                        borderRadius: '999px',
+                        background: 'rgba(124, 58, 237, 0.18)',
+                        color: 'var(--primary-soft, #c4b5fd)',
+                        border: '1px solid rgba(124, 58, 237, 0.35)'
+                      }}
+                    >
+                      Te sigue
+                    </span>
+                  )}
+                  <button
+                    type='button'
+                    className={`profile-follow-btn${isFollowing ? ' profile-follow-btn--following' : ''}`}
+                    onClick={handleToggleFollow}
+                    disabled={followBusy}
+                    title={isFollowing ? 'Dejar de seguir' : 'Seguir'}
+                  >
+                    {isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
+                    <span>
+                      {followBusy
+                        ? 'Actualizando...'
+                        : isFollowing
+                          ? (followsMe ? 'Amigos' : 'Siguiendo')
+                          : 'Seguir'}
+                    </span>
+                  </button>
+                  {currentUser?._id && (
+                    <button
+                      type='button'
+                      className='profile-edit-btn'
+                      onClick={() => setShowReportModal(true)}
+                      aria-label='Reportar usuario'
+                      title='Reportar usuario'
+                    >
+                      <Flag size={15} />
+                      <span>Reportar</span>
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -1157,6 +1193,13 @@ export default function ProfileScreen() {
             )
           )}
         </>
+      )}
+      {showReportModal && !isOwnRoute && targetUserId && (
+        <ReportModal
+          tipoRecurso='user'
+          recursoId={targetUserId}
+          onClose={() => setShowReportModal(false)}
+        />
       )}
     </section>
   )

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createReport } from '../../services/moderationService'
+import './ReportModal.css'
 
 const REASONS = [
   { value: 'spam', label: 'Spam o autopromoción abusiva' },
@@ -34,13 +35,15 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
   }
 
   return (
-    <div className='mod-modal-backdrop' role='dialog' aria-modal='true' aria-label='Reportar contenido'>
-      <div className='mod-card' style={{ maxWidth: 420, width: '100%' }}>
+    <div className='report-modal-backdrop' role='dialog' aria-modal='true' aria-label='Reportar contenido' onClick={onClose}>
+      <div className='report-modal-card' onClick={(e) => e.stopPropagation()}>
         <h3>Reportar {tipoRecurso}</h3>
         {sent ? (
           <div>
-            <p className='mod-muted'>Gracias. Tu reporte fue registrado y será revisado por el equipo de moderación.</p>
-            <button type='button' className='mod-btn mod-btn--primary' onClick={onClose}>Cerrar</button>
+            <p className='report-modal-muted'>Gracias. Tu reporte fue registrado y será revisado por el equipo de moderación.</p>
+            <div className='report-modal-actions'>
+              <button type='button' className='report-modal-btn report-modal-btn--primary' onClick={onClose}>Cerrar</button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -56,10 +59,10 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
             />
-            {error && <div className='mod-alert mod-alert--error'>{error}</div>}
-            <div className='mod-actions'>
-              <button type='button' className='mod-btn' onClick={onClose}>Cancelar</button>
-              <button type='submit' className='mod-btn mod-btn--primary' disabled={submitting}>
+            {error && <div className='report-modal-error'>{error}</div>}
+            <div className='report-modal-actions'>
+              <button type='button' className='report-modal-btn' onClick={onClose}>Cancelar</button>
+              <button type='submit' className='report-modal-btn report-modal-btn--primary' disabled={submitting}>
                 {submitting ? 'Enviando...' : 'Enviar reporte'}
               </button>
             </div>

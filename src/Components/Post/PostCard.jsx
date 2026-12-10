@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Pencil, Trash2, Users, Check, X, MessageCircle, Repeat2, ImagePlus, ImageOff, Send, MoreHorizontal, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Pencil, Trash2, Users, Check, X, MessageCircle, Repeat2, ImagePlus, ImageOff, Send, MoreHorizontal, ChevronLeft, ChevronRight, Flag } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { usePostViewer } from '../../context/PostViewerContext'
 import { updatePost, deletePost, uploadPostImage } from '../../services/postService'
 import { hideModeratedContent } from '../../services/moderationService'
+import ReportModal from '../Moderation/ReportModal'
 import { preparePostImageFile } from '../../utils/imageOptimizer'
 import Alert from '../Alert/Alert'
 import Avatar from '../UI/Avatar'
@@ -86,7 +87,10 @@ export default function PostCard({
   const isAuthor = Boolean(user?._id && post.fk_id_usuario?._id === user._id)
   const isModeratorOrAdmin = Boolean(user?.rol === 'admin' || user?.rol === 'moderator')
   const canEditPost = isAuthor
-  const canManagePost = isAuthor || isModeratorOrAdmin
+  const canDeleteOrModerate = isAuthor || isModeratorOrAdmin
+  const canReportPost = Boolean(user?._id && !isAuthor)
+  const canManagePost = canEditPost || canDeleteOrModerate || canReportPost
+  const [showReportModal, setShowReportModal] = useState(false)
 
   const [openMenuPostId, setOpenMenuPostId] = useState(null)
   const menuOpen = openMenuPostId === post._id
@@ -431,19 +435,38 @@ export default function PostCard({
                     <div className='post-card__menu-divider' role='separator' />
                   </>
                 )}
-                <button
-                  type='button'
-                  role='menuitem'
-                  className='post-card__menu-item post-card__menu-item--danger'
-                  onClick={() => {
-                    setOpenMenuPostId(null)
-                    setActionError(null)
-                    setConfirmDelete(true)
-                  }}
-                >
-                  <Trash2 size={15} strokeWidth={2} />
-                  <span>{isAuthor ? 'Eliminar publicación' : 'Ocultar publicación (Moderación)'}</span>
-                </button>
+                {canDeleteOrModerate && (
+                  <button
+                    type='button'
+                    role='menuitem'
+                    className='post-card__menu-item post-card__menu-item--danger'
+                    onClick={() => {
+                      setOpenMenuPostId(null)
+                      setActionError(null)
+                      setConfirmDelete(true)
+                    }}
+                  >
+                    <Trash2 size={15} strokeWidth={2} />
+                    <span>{isAuthor ? 'Eliminar publicación' : 'Ocultar publicación (Moderación)'}</span>
+                  </button>
+                )}
+                {canReportPost && (
+                  <>
+                    {canDeleteOrModerate && <div className='post-card__menu-divider' role='separator' />}
+                    <button
+                      type='button'
+                      role='menuitem'
+                      className='post-card__menu-item'
+                      onClick={() => {
+                        setOpenMenuPostId(null)
+                        setShowReportModal(true)
+                      }}
+                    >
+                      <Flag size={15} strokeWidth={2} />
+                      <span>Reportar publicación</span>
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -806,6 +829,13 @@ export default function PostCard({
 
       {showShareModal && (
         <SharePostModal post={post} onClose={() => setShowShareModal(false)} />
+      )}
+      {showReportModal && (
+        <ReportModal
+          tipoRecurso='post'
+          recursoId={post._id}
+          onClose={() => setShowReportModal(false)}
+        />
       )}
     </article>
   )

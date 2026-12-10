@@ -1,0 +1,76 @@
+.report-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.report-modal-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--surface, #141418);
+  border: 1px solid var(--border, #27272a);
+  border-radius: 14px;
+  padding: 1.15rem;
+  color: var(--text, #f4f4f5);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.report-modal-card h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+.report-modal-card select,
+.report-modal-card textarea {
+  width: 100%;
+  background: var(--bg, #0f0f12);
+  color: var(--text, #f4f4f5);
+  border: 1px solid var(--border, #27272a);
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+  font-family: inherit;
+}
+
+.report-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.report-modal-btn {
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border, #27272a);
+  background: transparent;
+  color: var(--text, #f4f4f5);
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.report-modal-btn--primary {
+  background: var(--primary, #7c3aed);
+  border-color: var(--primary, #7c3aed);
+  color: #fff;
+}
+
+.report-modal-error {
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid #ef4444;
+  color: #fca5a5;
+  font-size: 0.85rem;
+}
+
+.report-modal-muted {
+  color: var(--text-muted, #a1a1aa);
+  font-size: 0.9rem;
+  margin: 0 0 0.9rem;
+}
