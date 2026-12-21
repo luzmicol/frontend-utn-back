@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Check,
   Image as ImageIcon,
+  Minus,
+  Move,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Scissors,
   SlidersHorizontal,
@@ -93,8 +96,10 @@ export default function VideoEditor({
   const videoRef = useRef(null)
   const trackRef = useRef(null)
   const dragModeRef = useRef(null) // 'start' | 'end' | 'scrub' | 'cover'
+  const coverDragRef = useRef(null) // { startX, startY, startPosX, startPosY, width, height }
 
   const [playing, setPlaying] = useState(false)
+  const [draggingCover, setDraggingCover] = useState(false)
   const [currentTime, setCurrentTime] = useState(video?.trimStart || 0)
   const [mode, setMode] = useState('trim') // 'trim' | 'audio' | 'cover'
   const [frames, setFrames] = useState([])
@@ -250,6 +255,48 @@ export default function VideoEditor({
     event.currentTarget.releasePointerCapture?.(event.pointerId)
   }
 
+  function handleCoverPointerDown(event) {
+    if (loading || !hasCustomCover) return
+    event.preventDefault()
+    const rect = event.currentTarget.getBoundingClientRect()
+    coverDragRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      startPosX: coverPosX,
+      startPosY: coverPosY,
+      width: Math.max(1, rect.width),
+      height: Math.max(1, rect.height)
+    }
+    setDraggingCover(true)
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+
+  function handleCoverPointerMove(event) {
+    const drag = coverDragRef.current
+    if (!drag) return
+    event.preventDefault()
+    // Deslizar hacia arriba/izquierda desplaza el encuadre de forma natural
+    const sensitivity = 120 / Math.max(1, coverZoom)
+    const dxPct = ((drag.startX - event.clientX) / drag.width) * sensitivity
+    const dyPct = ((drag.startY - event.clientY) / drag.height) * sensitivity
+    const nextX = Math.max(0, Math.min(100, Math.round(drag.startPosX + dxPct)))
+    const nextY = Math.max(0, Math.min(100, Math.round(drag.startPosY + dyPct)))
+    onChange({ coverPosX: nextX, coverPosY: nextY })
+  }
+
+  function handleCoverPointerUp(event) {
+    if (!coverDragRef.current) return
+    coverDragRef.current = null
+    setDraggingCover(false)
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+  }
+
+  function adjustCoverZoom(delta) {
+    if (loading) return
+    const next = Math.max(1, Math.min(2.5, Number((coverZoom + delta).toFixed(2))))
+    onChange({ coverZoom: next })
+  }
+
   const startPct = duration > 0 ? (trimStart / duration) * 100 : 0
   const endPct = duration > 0 ? (trimEnd / duration) * 100 : 100
   const playheadPct = duration > 0 ? Math.max(0, Math.min(100, (currentTime / duration) * 100)) : 0
@@ -325,22 +372,58 @@ export default function VideoEditor({
       {/* Escenario principal */}
       <div className='loop-studio__stage'>
         {mode === 'cover' && hasCustomCover ? (
-          <div className='loop-studio__feed-preview'>
+          <div
+            className={`loop-studio__feed-preview${draggingCover ? ' is-dragging' : ''}`}
+            onPointerDown={handleCoverPointerDown}
+            onPointerMove={handleCoverPointerMove}
+            onPointerUp={handleCoverPointerUp}
+            onPointerCancel={handleCoverPointerUp}
+            onWheel={(e) => {
+              e.preventDefault()
+              adjustCoverZoom(e.deltaY < 0 ? 0.1 : -0.1)
+            }}
+          >
             <img
               src={video.customPosterPreviewUrl}
               alt='Vista previa de portada en el feed'
               className='loop-studio__feed-preview-img'
+              draggable={false}
               style={{
                 objectPosition: `${coverPosX}% ${coverPosY}%`,
                 transform: `scale(${coverZoom})`
               }}
             />
-            <span className='loop-studio__feed-preview-play' aria-hidden='true'>
-              <Play size={36} fill='currentColor' strokeWidth={1.5} />
-            </span>
+            <div className='loop-studio__crop-frame' aria-hidden='true' />
             <span className='loop-studio__feed-preview-pill'>
-              Vista previa en el feed · {formatTime(clippedDuration)}
+              <Move size={12} />
+              <span>Deslizá para encuadrar · 16:9</span>
             </span>
+            <div
+              className='loop-studio__zoom-controls'
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <button
+                type='button'
+                className='loop-studio__zoom-btn'
+                onClick={() => adjustCoverZoom(-0.15)}
+                disabled={loading || coverZoom <= 1}
+                aria-label='Alejar portada'
+                title='Alejar'
+              >
+                <Minus size={14} />
+              </button>
+              <span className='loop-studio__zoom-val'>{Math.round(coverZoom * 100)}%</span>
+              <button
+                type='button'
+                className='loop-studio__zoom-btn'
+                onClick={() => adjustCoverZoom(0.15)}
+                disabled={loading || coverZoom >= 2.5}
+                aria-label='Acercar portada'
+                title='Acercar'
+              >
+                <Plus size={14} />
+              </button>
+            </div>
           </div>
         ) : (
           <video
@@ -660,45 +743,6 @@ export default function VideoEditor({
                   </button>
                 )}
               </div>
-
-              {hasCustomCover && (
-                <div className='loop-studio__cover-sliders'>
-                  <label className='loop-studio__slider'>
-                    <span>Posición vertical <em>{coverPosY}%</em></span>
-                    <input
-                      type='range'
-                      min={0}
-                      max={100}
-                      value={coverPosY}
-                      disabled={loading}
-                      onChange={(e) => onChange({ coverPosY: Number(e.target.value) })}
-                    />
-                  </label>
-                  <label className='loop-studio__slider'>
-                    <span>Posición horizontal <em>{coverPosX}%</em></span>
-                    <input
-                      type='range'
-                      min={0}
-                      max={100}
-                      value={coverPosX}
-                      disabled={loading}
-                      onChange={(e) => onChange({ coverPosX: Number(e.target.value) })}
-                    />
-                  </label>
-                  <label className='loop-studio__slider'>
-                    <span>Zoom <em>{coverZoom.toFixed(2)}x</em></span>
-                    <input
-                      type='range'
-                      min={1}
-                      max={2.5}
-                      step={0.05}
-                      value={coverZoom}
-                      disabled={loading}
-                      onChange={(e) => onChange({ coverZoom: Number(e.target.value) })}
-                    />
-                  </label>
-                </div>
-              )}
             </div>
           )}
         </div>
