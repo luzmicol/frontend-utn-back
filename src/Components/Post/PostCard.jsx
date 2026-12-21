@@ -18,6 +18,7 @@ import RepostButton from './RepostButton'
 import BookmarkButton from './BookmarkButton'
 import SharePostModal from './SharePostModal'
 import CommentSection from './CommentSection'
+import VideoPlayer from './VideoPlayer'
 import './PostCard.css'
 
 const MAX_LENGTH = 2000
@@ -219,7 +220,7 @@ export default function PostCard({
       return
     }
 
-    const allowed = ['image/jpeg', 'image/png', 'image/webp']
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
     const toProcess = incomingFiles.slice(0, availableSlots)
     const nextItems = []
     for (const file of toProcess) {
@@ -555,7 +556,7 @@ export default function PostCard({
                   id={`post-edit-image-${post._id}`}
                   name='edit_post_image'
                   type='file'
-                  accept='image/jpeg,image/png,image/webp'
+                  accept='image/jpeg,image/png,image/webp,image/gif'
                   multiple
                   onChange={handleEditImageChange}
                   disabled={actionLoading}
@@ -622,6 +623,9 @@ export default function PostCard({
                 </button>
               )}
             </div>
+          )}
+          {Array.isArray(post.media) && post.media.find((m) => m?.type === 'video') && (
+            <VideoPlayer media={post.media.find((m) => m?.type === 'video')} />
           )}
           {postImages.length === 1 && (
             <div className='post-card__image-wrap'>

@@ -138,14 +138,24 @@ const POST_DIMENSION_STEPS = [1200, 960, 800]
 const POST_QUALITY_STEPS = [0.82, 0.72, 0.62, 0.5, 0.4, 0.32]
 const POST_TARGET_BYTES = 300 * 1024
 const POST_MAX_FINAL_BYTES = 2 * 1024 * 1024 // 2 MB por imagen individual (limite Vercel: 4.5 MB, Multer: 10 MB)
+const POST_MAX_GIF_BYTES = 4 * 1024 * 1024 // 4 MB para GIF animado (preserva animacion sin pasar por canvas)
+const POST_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
 export async function preparePostImageFile(file) {
   if (!file) {
     throw new Error('Selecciona una imagen valida.')
   }
 
-  if (!ALLOWED_TYPES.includes(file.type)) {
-    throw new Error('Formato no permitido. Usa JPG, PNG o WebP.')
+  if (!POST_ALLOWED_TYPES.includes(file.type)) {
+    throw new Error('Formato no permitido. Usa JPG, PNG, WebP o GIF.')
+  }
+
+  // GIF animado: preservar archivo original sin pasarlo por <canvas> para no perder fotogramas
+  if (file.type === 'image/gif') {
+    if (file.size > POST_MAX_GIF_BYTES) {
+      throw new Error('El GIF animado no puede superar los 4 MB.')
+    }
+    return file
   }
 
   if (file.size > POST_MAX_ORIGINAL_BYTES) {

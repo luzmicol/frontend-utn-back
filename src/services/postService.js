@@ -37,7 +37,12 @@ export async function uploadPostImage(imageFile) {
   })
 }
 
-export async function createPost(contenido, fk_id_comunidad = null, imageFiles = null, { uploadedImages = [] } = {}) {
+export async function createPost(
+  contenido,
+  fk_id_comunidad = null,
+  imageFiles = null,
+  { uploadedImages = [], mediaUploadIds = [] } = {}
+) {
   const files = Array.isArray(imageFiles)
     ? imageFiles.filter(Boolean)
     : imageFiles
@@ -68,6 +73,9 @@ export async function createPost(contenido, fk_id_comunidad = null, imageFiles =
   }
   if (Array.isArray(uploadedImages) && uploadedImages.length > 0) {
     body.uploaded_images = uploadedImages
+  }
+  if (Array.isArray(mediaUploadIds) && mediaUploadIds.length > 0) {
+    body.media_upload_ids = mediaUploadIds
   }
 
   const response = await apiRequest('/api/posts', {
