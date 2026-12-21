@@ -13,7 +13,9 @@ export default function VideoPlayer({ media }) {
   const videoRef = useRef(null)
   const containerRef = useRef(null)
   const hideControlsTimerRef = useRef(null)
+  const hoverTimerRef = useRef(null)
   const [activated, setActivated] = useState(false)
+  const [hoverPreview, setHoverPreview] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -26,6 +28,7 @@ export default function VideoPlayer({ media }) {
   useEffect(() => {
     return () => {
       if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current)
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
     }
   }, [])
 
@@ -59,11 +62,26 @@ export default function VideoPlayer({ media }) {
   }
 
   function handleActivate() {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+    setHoverPreview(false)
     setError('')
     setLoading(true)
     setActivated(true)
     setPlaying(true)
     revealControls(true)
+  }
+
+  function handlePosterMouseEnter() {
+    if (activated) return
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+    hoverTimerRef.current = setTimeout(() => {
+      setHoverPreview(true)
+    }, 400)
+  }
+
+  function handlePosterMouseLeave() {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+    setHoverPreview(false)
   }
 
   function togglePlay() {
@@ -123,23 +141,39 @@ export default function VideoPlayer({ media }) {
           type='button'
           className='loop-video-poster-btn'
           onClick={handleActivate}
+          onMouseEnter={handlePosterMouseEnter}
+          onMouseLeave={handlePosterMouseLeave}
           aria-label='Reproducir video'
         >
-          {media.poster_url && !posterFailed ? (
-            <img
-              src={media.poster_url}
-              alt='Miniatura del video'
-              className='loop-video-poster'
-              loading='lazy'
-              onError={() => setPosterFailed(true)}
+          {hoverPreview ? (
+            <video
+              className='loop-video-element'
+              src={getPreferredSource()}
+              poster={media.poster_url || undefined}
+              muted
+              autoPlay
+              loop
+              playsInline
             />
           ) : (
-            <div className='loop-video-poster-fallback' />
+            <>
+              {media.poster_url && !posterFailed ? (
+                <img
+                  src={media.poster_url}
+                  alt='Miniatura del video'
+                  className='loop-video-poster'
+                  loading='lazy'
+                  onError={() => setPosterFailed(true)}
+                />
+              ) : (
+                <div className='loop-video-poster-fallback' />
+              )}
+              <span className='loop-video-poster-scrim' aria-hidden='true' />
+              <span className='loop-video-play-badge' aria-hidden='true'>
+                <Play size={26} fill='currentColor' />
+              </span>
+            </>
           )}
-          <span className='loop-video-poster-scrim' aria-hidden='true' />
-          <span className='loop-video-play-badge' aria-hidden='true'>
-            <Play size={26} fill='currentColor' />
-          </span>
           {duration > 0 && (
             <span className='loop-video-duration-pill'>{formatDuration(duration)}</span>
           )}

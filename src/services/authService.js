@@ -41,8 +41,9 @@ export async function resetPassword(reset_token, password) {
 }
 
 export async function resendVerificationEmail(email) {
-    return await apiRequest('/api/auth/verify-email/' + encodeURIComponent(email) + '/resend', {
-        method: 'GET',
+    return await apiRequest('/api/auth/verify-email/resend', {
+        method: 'POST',
+        body: { email },
         auth: false
     })
 }

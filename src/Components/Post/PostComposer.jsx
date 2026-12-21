@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Pause, Play, Plus, Scissors, Send, Volume2, VolumeX, X } from 'lucide-react'
+import { Plus, Send, X } from 'lucide-react'
 import { createPost, uploadPostImage } from '../../services/postService'
 import {
   ALLOWED_VIDEO_MIME_TYPES,
@@ -15,6 +15,7 @@ import { preparePostImageFile } from '../../utils/imageOptimizer'
 import Alert from '../Alert/Alert'
 import MentionTextarea from '../UI/MentionTextarea'
 import EmojiPicker from '../UI/EmojiPicker'
+import VideoEditor from './VideoEditor'
 import { insertEmojiAtCursor } from '../../utils/emojiUtils'
 import './PostComposer.css'
 
@@ -40,7 +41,6 @@ export default function PostComposer({
   const formRef = useRef(null)
   const textareaRef = useRef(null)
   const mediaInputRef = useRef(null)
-  const previewVideoRef = useRef(null)
   const videoAbortRef = useRef(null)
   const activeVideoUploadIdRef = useRef(null)
   const fieldId = useId()
@@ -51,9 +51,6 @@ export default function PostComposer({
   const selectedImagesRef = useRef([])
   const [selectedVideo, setSelectedVideo] = useState(null)
   const selectedVideoRef = useRef(null)
-  const [previewPlaying, setPreviewPlaying] = useState(false)
-  const [previewTime, setPreviewTime] = useState(0)
-  const [showTrimPanel, setShowTrimPanel] = useState(false)
   const [videoUploadPct, setVideoUploadPct] = useState(0)
   const [loading, setLoading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState('')
@@ -116,9 +113,6 @@ export default function PostComposer({
     }
 
     const duration = meta.duration || 0
-    setPreviewPlaying(false)
-    setPreviewTime(0)
-    setShowTrimPanel(false)
     setSelectedVideo({
       file,
       previewUrl: URL.createObjectURL(file),
@@ -127,7 +121,8 @@ export default function PostComposer({
       height: meta.height,
       muted: false,
       trimStart: 0,
-      trimEnd: duration
+      trimEnd: duration,
+      posterTime: 0
     })
   }
 
@@ -201,9 +196,6 @@ export default function PostComposer({
       URL.revokeObjectURL(selectedVideo.previewUrl)
     }
     setSelectedVideo(null)
-    setPreviewPlaying(false)
-    setPreviewTime(0)
-    setShowTrimPanel(false)
     setVideoUploadPct(0)
     if (mediaInputRef.current) mediaInputRef.current.value = ''
   }
@@ -216,58 +208,6 @@ export default function PostComposer({
       cancelMediaUploadIntent(activeVideoUploadIdRef.current)
       activeVideoUploadIdRef.current = null
     }
-  }
-
-  function togglePreviewPlay() {
-    const el = previewVideoRef.current
-    if (!el || !selectedVideo) return
-    if (el.paused) {
-      if (el.currentTime < selectedVideo.trimStart || el.currentTime >= selectedVideo.trimEnd) {
-        el.currentTime = selectedVideo.trimStart
-      }
-      el.play().catch(() => {})
-    } else {
-      el.pause()
-    }
-  }
-
-  function togglePreviewMute() {
-    setSelectedVideo((prev) => {
-      if (!prev) return prev
-      const nextMuted = !prev.muted
-      if (previewVideoRef.current) {
-        previewVideoRef.current.muted = nextMuted
-      }
-      return { ...prev, muted: nextMuted }
-    })
-  }
-
-  function handleTrimStartChange(event) {
-    const val = Number(event.target.value)
-    setSelectedVideo((prev) => {
-      if (!prev) return prev
-      const maxStart = Math.max(0, Number((prev.trimEnd - 0.5).toFixed(1)))
-      const nextStart = Math.min(val, maxStart)
-      if (previewVideoRef.current) {
-        previewVideoRef.current.currentTime = nextStart
-      }
-      setPreviewTime(nextStart)
-      return { ...prev, trimStart: nextStart }
-    })
-  }
-
-  function handleTrimEndChange(event) {
-    const val = Number(event.target.value)
-    setSelectedVideo((prev) => {
-      if (!prev) return prev
-      const minEnd = Math.min(prev.duration, Number((prev.trimStart + 0.5).toFixed(1)))
-      const nextEnd = Math.max(val, minEnd)
-      if (previewVideoRef.current && previewVideoRef.current.currentTime > nextEnd) {
-        previewVideoRef.current.currentTime = nextEnd
-        setPreviewTime(nextEnd)
-      }
-      return { ...prev, trimEnd: nextEnd }
-    })
   }
 
   function handleRemoveImage(itemId) {
@@ -303,9 +243,6 @@ export default function PostComposer({
       if (selectedVideo) {
         let uploadId = null
         try {
-          if (previewVideoRef.current && !previewVideoRef.current.paused) {
-            previewVideoRef.current.pause()
-          }
           setUploadProgress('Autorizando subida de video...')
           const edits = {}
           if (selectedVideo.trimStart > 0) {
@@ -336,7 +273,11 @@ export default function PostComposer({
           })
 
           setUploadProgress('Confirmando video...')
-          await confirmMediaUploadIntent(uploadId)
+          const relativePosterTime = Math.max(
+            0,
+            Number(((selectedVideo.posterTime || 0) - (selectedVideo.trimStart || 0)).toFixed(1))
+          )
+          await confirmMediaUploadIntent(uploadId, { poster_time: relativePosterTime })
 
           setUploadProgress('Publicando...')
           const response = await createPost(trimmed, communityId, null, { mediaUploadIds: [uploadId] })
@@ -475,142 +416,14 @@ export default function PostComposer({
       )}
 
       {selectedVideo && (
-        <div className='post-composer__video-editor'>
-          <div className='post-composer__video-stage'>
-            <video
-              ref={previewVideoRef}
-              src={selectedVideo.previewUrl}
-              muted={selectedVideo.muted}
-              playsInline
-              preload='metadata'
-              className='post-composer__video-preview'
-              onClick={togglePreviewPlay}
-              onPlay={() => setPreviewPlaying(true)}
-              onPause={() => setPreviewPlaying(false)}
-              onLoadedMetadata={(e) => {
-                const dur = Number.isFinite(e.currentTarget.duration)
-                  ? Number(e.currentTarget.duration.toFixed(1))
-                  : 0
-                if (dur > 0 && (!selectedVideo.duration || selectedVideo.trimEnd === 0)) {
-                  setSelectedVideo((prev) => prev ? { ...prev, duration: dur, trimEnd: dur } : prev)
-                }
-              }}
-              onTimeUpdate={(e) => {
-                const t = e.currentTarget.currentTime
-                setPreviewTime(t)
-                if (selectedVideo.trimEnd > 0 && t >= selectedVideo.trimEnd) {
-                  e.currentTarget.pause()
-                  e.currentTarget.currentTime = selectedVideo.trimStart
-                  setPreviewTime(selectedVideo.trimStart)
-                }
-              }}
-            />
-
-            {!previewPlaying && !loading && (
-              <button
-                type='button'
-                className='post-composer__video-play-overlay'
-                onClick={togglePreviewPlay}
-                aria-label='Reproducir vista previa'
-              >
-                <Play size={26} fill='currentColor' />
-              </button>
-            )}
-
-            {!loading && (
-              <button
-                type='button'
-                className='post-composer__preview-remove'
-                onClick={handleClearVideo}
-                aria-label='Quitar video'
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-
-          <div className='post-composer__video-toolbar'>
-            <div className='post-composer__video-actions'>
-              <button
-                type='button'
-                className='post-composer__video-pill'
-                onClick={togglePreviewPlay}
-                disabled={loading}
-              >
-                {previewPlaying ? <Pause size={14} /> : <Play size={14} />}
-                <span>{formatTime(previewTime)} / {formatTime(clippedDuration)}</span>
-              </button>
-
-              <button
-                type='button'
-                className={`post-composer__video-pill${selectedVideo.muted ? ' post-composer__video-pill--active' : ''}`}
-                onClick={togglePreviewMute}
-                disabled={loading}
-                aria-pressed={selectedVideo.muted}
-              >
-                {selectedVideo.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                <span>{selectedVideo.muted ? 'Sin sonido' : 'Sonido'}</span>
-              </button>
-
-              {selectedVideo.duration > 1 && (
-                <button
-                  type='button'
-                  className={`post-composer__video-pill${showTrimPanel || isTrimmed ? ' post-composer__video-pill--active' : ''}`}
-                  onClick={() => setShowTrimPanel((prev) => !prev)}
-                  disabled={loading}
-                  aria-expanded={showTrimPanel}
-                >
-                  <Scissors size={14} />
-                  <span>{isTrimmed ? `Recortado (${formatTime(clippedDuration)})` : 'Cortar'}</span>
-                </button>
-              )}
-            </div>
-
-            {loading && (
-              <button
-                type='button'
-                className='post-composer__video-pill'
-                onClick={handleCancelVideoUpload}
-              >
-                <X size={14} />
-                <span>Cancelar</span>
-              </button>
-            )}
-          </div>
-
-          {showTrimPanel && selectedVideo.duration > 1 && !loading && (
-            <div className='post-composer__trim-panel'>
-              <label className='post-composer__trim-row'>
-                <span>Inicio: {formatTime(selectedVideo.trimStart)}</span>
-                <input
-                  type='range'
-                  min={0}
-                  max={selectedVideo.duration}
-                  step={0.1}
-                  value={selectedVideo.trimStart}
-                  onChange={handleTrimStartChange}
-                />
-              </label>
-              <label className='post-composer__trim-row'>
-                <span>Fin: {formatTime(selectedVideo.trimEnd)}</span>
-                <input
-                  type='range'
-                  min={0}
-                  max={selectedVideo.duration}
-                  step={0.1}
-                  value={selectedVideo.trimEnd}
-                  onChange={handleTrimEndChange}
-                />
-              </label>
-            </div>
-          )}
-
-          {loading && videoUploadPct > 0 && (
-            <div className='post-composer__video-progress'>
-              <div className='post-composer__video-progress-bar' style={{ width: `${videoUploadPct}%` }} />
-            </div>
-          )}
-        </div>
+        <VideoEditor
+          video={selectedVideo}
+          loading={loading}
+          uploadPct={videoUploadPct}
+          onChange={(patch) => setSelectedVideo((prev) => (prev ? { ...prev, ...patch } : prev))}
+          onClear={handleClearVideo}
+          onCancelUpload={handleCancelVideoUpload}
+        />
       )}
 
       {error && <Alert variant='error'>{error}</Alert>}

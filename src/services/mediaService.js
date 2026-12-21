@@ -119,10 +119,14 @@ export function uploadVideoDirectToCloudinary(file, authorization, { onProgress,
   })
 }
 
-export async function confirmMediaUploadIntent(uploadId) {
+export async function confirmMediaUploadIntent(uploadId, options = {}) {
+  const body = {}
+  if (typeof options.poster_time === 'number' && options.poster_time > 0) {
+    body.poster_time = options.poster_time
+  }
   const response = await apiRequest(`/api/media/intents/${uploadId}/confirm`, {
     method: 'POST',
-    body: {}
+    body
   })
   return response.data.intent
 }
