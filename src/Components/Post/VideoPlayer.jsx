@@ -9,6 +9,46 @@ function formatDuration(seconds) {
   return `${mins}:${String(secs).padStart(2, '0')}`
 }
 
+function buildUniversalCloudinaryMp4(url) {
+  if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) {
+    return null
+  }
+  const [prefix, rest] = url.split('/video/upload/')
+  if (!rest) return null
+  // Reemplaza la extension (.mov, .webm, etc.) por .mp4 y fuerza H.264/AAC compatible con todos los navegadores de PC
+  const mp4Rest = rest.replace(/\.[a-z0-9]+(\?.*)?$/i, '.mp4$1')
+  return `${prefix}/video/upload/f_mp4,vc_h264,ac_aac,q_auto/${mp4Rest}`
+}
+
+function getVideoSources(media) {
+  const sources = []
+  const probe = typeof document !== 'undefined' ? document.createElement('video') : null
+  const supportsNativeHls = Boolean(
+    probe &&
+    media?.playback_hls_url &&
+    (probe.canPlayType('application/vnd.apple.mpegurl') || probe.canPlayType('application/x-mpegURL'))
+  )
+
+  if (supportsNativeHls && media?.playback_hls_url) {
+    sources.push(media.playback_hls_url)
+  }
+
+  const universalMp4 = buildUniversalCloudinaryMp4(media?.url)
+  if (universalMp4 && !sources.includes(universalMp4)) {
+    sources.push(universalMp4)
+  }
+
+  if (media?.url && !sources.includes(media.url)) {
+    sources.push(media.url)
+  }
+
+  if (media?.playback_hls_url && !sources.includes(media.playback_hls_url)) {
+    sources.push(media.playback_hls_url)
+  }
+
+  return sources
+}
+
 export default function VideoPlayer({ media }) {
   const videoRef = useRef(null)
   const containerRef = useRef(null)
@@ -22,6 +62,10 @@ export default function VideoPlayer({ media }) {
   const [showControls, setShowControls] = useState(true)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(media?.duration || 0)
+  const [sourceIndex, setSourceIndex] = useState(0)
+
+  const sources = getVideoSources(media)
+  const activeSource = sources[sourceIndex] || media?.url || media?.playback_hls_url || ''
 
   useEffect(() => {
     return () => {
@@ -47,18 +91,8 @@ export default function VideoPlayer({ media }) {
     }
   }
 
-  function getPreferredSource() {
-    const probe = typeof document !== 'undefined' ? document.createElement('video') : null
-    const supportsNativeHls = Boolean(
-      probe &&
-      media.playback_hls_url &&
-      (probe.canPlayType('application/vnd.apple.mpegurl') || probe.canPlayType('application/x-mpegURL'))
-    )
-    if (supportsNativeHls) return media.playback_hls_url
-    return media.url || media.playback_hls_url
-  }
-
   function handleActivate() {
+    setSourceIndex(0)
     setError('')
     setLoading(true)
     setActivated(true)
@@ -138,7 +172,7 @@ export default function VideoPlayer({ media }) {
           )}
           <span className='loop-video-poster-scrim' aria-hidden='true' />
           <span className='loop-video-play-badge' aria-hidden='true'>
-            <Play size={26} fill='currentColor' />
+            <Play size={42} fill='currentColor' strokeWidth={1.5} />
           </span>
           {duration > 0 && (
             <span className='loop-video-duration-pill'>{formatDuration(duration)}</span>
@@ -148,8 +182,9 @@ export default function VideoPlayer({ media }) {
         <div className='loop-video-active'>
           <video
             ref={videoRef}
+            key={activeSource}
             className='loop-video-element'
-            src={getPreferredSource()}
+            src={activeSource}
             poster={media.poster_url || undefined}
             playsInline
             autoPlay
@@ -177,6 +212,11 @@ export default function VideoPlayer({ media }) {
             }}
             onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
             onError={() => {
+              if (sourceIndex + 1 < sources.length) {
+                setSourceIndex((prev) => prev + 1)
+                setLoading(true)
+                return
+              }
               setLoading(false)
               setPlaying(false)
               setError('No se pudo cargar el video.')

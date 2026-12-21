@@ -277,3 +277,139 @@
   background: var(--primary);
   transition: width 0.15s ease;
 }
+
+/* Evita que el scroll tactil de la pagina interfiera al arrastrar el recorte en mobile */
+.capcut-editor__timeline,
+.capcut-editor__handle,
+.capcut-editor__cover-marker {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Vista previa 16:9 de portada personalizada */
+.capcut-editor__cover-preview-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #09090d;
+}
+
+.capcut-editor__cover-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.08s ease-out;
+}
+
+.capcut-editor__cover-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #f4f4f5;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.capcut-editor__cover-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 0.35rem;
+}
+
+.capcut-editor__cover-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.72rem;
+  color: #a1a1aa;
+}
+
+.capcut-editor__cover-slider input[type='range'] {
+  width: 100%;
+  accent-color: #8b5cf6;
+}
+
+/* Modal dedicado en mobile para editar el video con comodidad */
+.capcut-editor__mobile-open-btn {
+  display: none;
+}
+
+.capcut-editor__mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.25rem 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 0.75rem;
+}
+
+.capcut-editor__mobile-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #f4f4f5;
+}
+
+.capcut-editor__mobile-done {
+  padding: 0.35rem 0.85rem;
+  border-radius: 8px;
+  border: 0;
+  background: #7c3aed;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .capcut-editor:not(.capcut-editor--mobile-modal) .capcut-editor__controls {
+    display: none;
+  }
+
+  .capcut-editor:not(.capcut-editor--mobile-modal) .capcut-editor__mobile-open-btn {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(15, 15, 22, 0.88);
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    z-index: 4;
+  }
+
+  .capcut-editor--mobile-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #09090d;
+    border-radius: 0;
+    padding: 0.85rem 1rem 1.5rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .capcut-editor--mobile-modal .capcut-editor__handle {
+    width: 24px;
+  }
+
+  .capcut-editor__cover-sliders {
+    grid-template-columns: 1fr;
+  }
+}

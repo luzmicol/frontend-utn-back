@@ -12,7 +12,7 @@ import {
   cancelMediaUploadIntent
 } from '../../services/mediaService'
 import { preparePostImageFile } from '../../utils/imageOptimizer'
-import { trimVideoInBrowser } from '../../utils/videoTrimmer'
+import { cropCoverImageToAspect, trimVideoInBrowser } from '../../utils/videoTrimmer'
 import Alert from '../Alert/Alert'
 import MentionTextarea from '../UI/MentionTextarea'
 import EmojiPicker from '../UI/EmojiPicker'
@@ -295,8 +295,14 @@ export default function PostComposer({
 
           let customPosterUrl = null
           if (selectedVideo.customPosterFile) {
-            setUploadProgress('Subiendo portada personalizada...')
-            const optimizedPoster = await preparePostImageFile(selectedVideo.customPosterFile)
+            setUploadProgress('Ajustando y subiendo portada personalizada...')
+            const croppedPoster = await cropCoverImageToAspect(selectedVideo.customPosterFile, {
+              aspectRatio: 16 / 9,
+              offsetX: selectedVideo.coverPosX ?? 50,
+              offsetY: selectedVideo.coverPosY ?? 50,
+              zoom: selectedVideo.coverZoom ?? 1
+            })
+            const optimizedPoster = await preparePostImageFile(croppedPoster)
             const posterRes = await uploadPostImage(optimizedPoster)
             customPosterUrl = posterRes.data?.image?.url || null
           }

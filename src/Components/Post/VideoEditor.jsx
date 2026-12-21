@@ -86,12 +86,16 @@ export default function VideoEditor({
   const [currentTime, setCurrentTime] = useState(video?.trimStart || 0)
   const [mode, setMode] = useState('trim') // 'trim' | 'cover'
   const [frames, setFrames] = useState([])
+  const [mobileModalOpen, setMobileModalOpen] = useState(false)
 
   const duration = video?.duration || 0
   const trimStart = video?.trimStart || 0
   const trimEnd = video?.trimEnd || duration
   const posterTime = video?.posterTime ?? trimStart
   const muted = Boolean(video?.muted)
+  const coverPosX = video?.coverPosX ?? 50
+  const coverPosY = video?.coverPosY ?? 50
+  const coverZoom = video?.coverZoom ?? 1
 
   useEffect(() => {
     let active = true
@@ -204,8 +208,35 @@ export default function VideoEditor({
   const clippedDuration = Math.max(0, Number((trimEnd - trimStart).toFixed(1)))
 
   return (
-    <div className='capcut-editor'>
+    <div className={`capcut-editor${mobileModalOpen ? ' capcut-editor--mobile-modal' : ''}`}>
+      {mobileModalOpen && (
+        <div className='capcut-editor__mobile-header'>
+          <span className='capcut-editor__mobile-title'>Editar video</span>
+          <button
+            type='button'
+            className='capcut-editor__mobile-done'
+            onClick={() => setMobileModalOpen(false)}
+          >
+            Listo
+          </button>
+        </div>
+      )}
+
       <div className='capcut-editor__stage'>
+        {mode === 'cover' && video?.customPosterPreviewUrl ? (
+          <div className='capcut-editor__cover-preview-wrap'>
+            <img
+              src={video.customPosterPreviewUrl}
+              alt='Vista previa de portada 16:9'
+              className='capcut-editor__cover-preview-img'
+              style={{
+                objectPosition: `${coverPosX}% ${coverPosY}%`,
+                transform: `scale(${coverZoom})`
+              }}
+            />
+            <span className='capcut-editor__cover-badge'>Vista previa de portada (16:9)</span>
+          </div>
+        ) : (
         <video
           ref={videoRef}
           src={video.previewUrl}
@@ -234,6 +265,18 @@ export default function VideoEditor({
             }
           }}
         />
+        )}
+
+        {!mobileModalOpen && !loading && (
+          <button
+            type='button'
+            className='capcut-editor__mobile-open-btn'
+            onClick={() => setMobileModalOpen(true)}
+          >
+            <Scissors size={14} />
+            <span>Editar video</span>
+          </button>
+        )}
 
         {/* Botón chico de sonido arriba a la izquierda */}
         <button
@@ -453,12 +496,7 @@ export default function VideoEditor({
               </label>
 
               {video?.customPosterPreviewUrl && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <img
-                    src={video.customPosterPreviewUrl}
-                    alt='Portada personalizada'
-                    style={{ width: 44, height: 28, objectFit: 'cover', borderRadius: 6, border: '1px solid rgba(255,255,255,0.2)' }}
-                  />
+                <>
                   <button
                     type='button'
                     disabled={loading}
@@ -466,21 +504,64 @@ export default function VideoEditor({
                       if (video?.customPosterPreviewUrl) {
                         URL.revokeObjectURL(video.customPosterPreviewUrl)
                       }
-                      onChange({ customPosterFile: null, customPosterPreviewUrl: '' })
+                      onChange({
+                        customPosterFile: null,
+                        customPosterPreviewUrl: '',
+                        coverPosX: 50,
+                        coverPosY: 50,
+                        coverZoom: 1
+                      })
                     }}
                     style={{
                       background: 'transparent',
                       border: '1px solid rgba(255,255,255,0.2)',
                       color: '#d4d4d8',
                       borderRadius: 6,
-                      padding: '0.2rem 0.5rem',
+                      padding: '0.28rem 0.6rem',
                       fontSize: '0.75rem',
                       cursor: 'pointer'
                     }}
                   >
                     Usar frame del video
                   </button>
-                </div>
+
+                  <div className='capcut-editor__cover-sliders'>
+                    <label className='capcut-editor__cover-slider'>
+                      <span>Vertical</span>
+                      <input
+                        type='range'
+                        min={0}
+                        max={100}
+                        value={coverPosY}
+                        disabled={loading}
+                        onChange={(e) => onChange({ coverPosY: Number(e.target.value) })}
+                      />
+                    </label>
+                    <label className='capcut-editor__cover-slider'>
+                      <span>Horizontal</span>
+                      <input
+                        type='range'
+                        min={0}
+                        max={100}
+                        value={coverPosX}
+                        disabled={loading}
+                        onChange={(e) => onChange({ coverPosX: Number(e.target.value) })}
+                      />
+                    </label>
+                    <label className='capcut-editor__cover-slider'>
+                      <span>Zoom</span>
+                      <input
+                        type='range'
+                        min={1}
+                        max={2.5}
+                        step={0.05}
+                        value={coverZoom}
+                        disabled={loading}
+                        onChange={(e) => onChange({ coverZoom: Number(e.target.value) })}
+                      />
+                    </label>
+                  </div>
+                </>
               )}
             </div>
           )}

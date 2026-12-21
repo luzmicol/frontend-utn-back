@@ -56,21 +56,18 @@
 
 .loop-video-play-badge {
   position: absolute;
-  width: 64px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(15, 15, 20, 0.82);
-  color: #fff;
+  color: rgba(255, 255, 255, 0.94);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  transition: transform 0.15s ease, background 0.15s ease;
+  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.65));
+  transition: transform 0.16s ease, color 0.16s ease, filter 0.16s ease;
 }
 
 .loop-video-poster-btn:hover .loop-video-play-badge {
-  transform: scale(1.06);
-  background: #7c3aed;
+  transform: scale(1.12);
+  color: #a78bfa;
+  filter: drop-shadow(0 6px 22px rgba(124, 58, 237, 0.55));
 }
 
 .loop-video-duration-pill {

@@ -146,3 +146,67 @@ export async function trimVideoInBrowser(
     return { file, trimmedLocally: false }
   }
 }
+
+/**
+ * Recorta una foto de portada personalizada al formato 16:9 exacto del reproductor
+ * respetando el encuadre (offsetX/offsetY 0-100%) y el zoom elegidos por el usuario,
+ * evitando mezclas de formatos (foto vertical en video horizontal o viceversa).
+ */
+export async function cropCoverImageToAspect(
+  file,
+  { aspectRatio = 16 / 9, offsetX = 50, offsetY = 50, zoom = 1, targetWidth = 1280 } = {}
+) {
+  if (!file || typeof document === 'undefined') return file
+
+  const srcUrl = URL.createObjectURL(file)
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('No se pudo leer la imagen de portada.'))
+      el.src = srcUrl
+    })
+
+    const outW = targetWidth
+    const outH = Math.round(targetWidth / aspectRatio)
+    const canvas = document.createElement('canvas')
+    canvas.width = outW
+    canvas.height = outH
+    const ctx = canvas.getContext('2d')
+
+    const imgRatio = img.naturalWidth / img.naturalHeight
+    const safeZoom = Math.max(1, Math.min(3, Number(zoom) || 1))
+
+    // Dimensiones base tipo object-fit: cover
+    let drawW
+    let drawH
+    if (imgRatio > aspectRatio) {
+      drawH = outH * safeZoom
+      drawW = drawH * imgRatio
+    } else {
+      drawW = outW * safeZoom
+      drawH = drawW / imgRatio
+    }
+
+    const posX = Math.max(0, Math.min(100, Number(offsetX ?? 50))) / 100
+    const posY = Math.max(0, Math.min(100, Number(offsetY ?? 50))) / 100
+    const dx = (outW - drawW) * posX
+    const dy = (outH - drawH) * posY
+
+    ctx.fillStyle = '#09090d'
+    ctx.fillRect(0, 0, outW, outH)
+    ctx.drawImage(img, dx, dy, drawW, drawH)
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88))
+    if (!blob) return file
+
+    return new File([blob], `cover-${Date.now()}.jpg`, {
+      type: 'image/jpeg',
+      lastModified: Date.now()
+    })
+  } catch {
+    return file
+  } finally {
+    URL.revokeObjectURL(srcUrl)
+  }
+}
