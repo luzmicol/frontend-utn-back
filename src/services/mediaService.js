@@ -124,6 +124,9 @@ export async function confirmMediaUploadIntent(uploadId, options = {}) {
   if (typeof options.poster_time === 'number' && options.poster_time > 0) {
     body.poster_time = options.poster_time
   }
+  if (typeof options.poster_url === 'string' && options.poster_url.trim()) {
+    body.poster_url = options.poster_url.trim()
+  }
   const response = await apiRequest(`/api/media/intents/${uploadId}/confirm`, {
     method: 'POST',
     body

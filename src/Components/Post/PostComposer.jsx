@@ -12,6 +12,7 @@ import {
   cancelMediaUploadIntent
 } from '../../services/mediaService'
 import { preparePostImageFile } from '../../utils/imageOptimizer'
+import { trimVideoInBrowser } from '../../utils/videoTrimmer'
 import Alert from '../Alert/Alert'
 import MentionTextarea from '../UI/MentionTextarea'
 import EmojiPicker from '../UI/EmojiPicker'
@@ -243,19 +244,39 @@ export default function PostComposer({
       if (selectedVideo) {
         let uploadId = null
         try {
-          setUploadProgress('Autorizando subida de video...')
-          const edits = {}
-          if (selectedVideo.trimStart > 0) {
-            edits.trim_start = selectedVideo.trimStart
-          }
-          if (selectedVideo.duration > 0 && selectedVideo.trimEnd < selectedVideo.duration - 0.1) {
-            edits.trim_end = selectedVideo.trimEnd
-          }
-          if (selectedVideo.muted) {
-            edits.mute = true
+          let fileToUpload = selectedVideo.file
+          let trimmedLocally = false
+          const needsTrim =
+            selectedVideo.trimStart > 0 ||
+            (selectedVideo.duration > 0 && selectedVideo.trimEnd < selectedVideo.duration - 0.1)
+
+          if (needsTrim) {
+            setUploadProgress('Recortando video antes de subir (0%)...')
+            const trimResult = await trimVideoInBrowser(selectedVideo.file, {
+              trimStart: selectedVideo.trimStart || 0,
+              trimEnd: selectedVideo.trimEnd || selectedVideo.duration,
+              muted: Boolean(selectedVideo.muted),
+              onProgress: (pct) => setUploadProgress(`Recortando video antes de subir (${pct}%)...`)
+            })
+            fileToUpload = trimResult.file
+            trimmedLocally = trimResult.trimmedLocally
           }
 
-          const intentRes = await requestVideoUploadIntent(selectedVideo.file, edits)
+          setUploadProgress('Autorizando subida de video...')
+          const edits = {}
+          if (!trimmedLocally) {
+            if (selectedVideo.trimStart > 0) {
+              edits.trim_start = selectedVideo.trimStart
+            }
+            if (selectedVideo.duration > 0 && selectedVideo.trimEnd < selectedVideo.duration - 0.1) {
+              edits.trim_end = selectedVideo.trimEnd
+            }
+            if (selectedVideo.muted) {
+              edits.mute = true
+            }
+          }
+
+          const intentRes = await requestVideoUploadIntent(fileToUpload, edits)
           uploadId = intentRes.upload_id
           activeVideoUploadIdRef.current = uploadId
 
@@ -264,7 +285,7 @@ export default function PostComposer({
           setVideoUploadPct(0)
           setUploadProgress('Subiendo video (0%)...')
 
-          await uploadVideoDirectToCloudinary(selectedVideo.file, intentRes.authorization, {
+          await uploadVideoDirectToCloudinary(fileToUpload, intentRes.authorization, {
             signal: controller.signal,
             onProgress: (pct) => {
               setVideoUploadPct(pct)
@@ -272,12 +293,23 @@ export default function PostComposer({
             }
           })
 
+          let customPosterUrl = null
+          if (selectedVideo.customPosterFile) {
+            setUploadProgress('Subiendo portada personalizada...')
+            const optimizedPoster = await preparePostImageFile(selectedVideo.customPosterFile)
+            const posterRes = await uploadPostImage(optimizedPoster)
+            customPosterUrl = posterRes.data?.image?.url || null
+          }
+
           setUploadProgress('Confirmando video...')
           const relativePosterTime = Math.max(
             0,
             Number(((selectedVideo.posterTime || 0) - (selectedVideo.trimStart || 0)).toFixed(1))
           )
-          await confirmMediaUploadIntent(uploadId, { poster_time: relativePosterTime })
+          await confirmMediaUploadIntent(uploadId, {
+            poster_time: relativePosterTime,
+            ...(customPosterUrl ? { poster_url: customPosterUrl } : {})
+          })
 
           setUploadProgress('Publicando...')
           const response = await createPost(trimmed, communityId, null, { mediaUploadIds: [uploadId] })

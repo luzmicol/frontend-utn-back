@@ -12,6 +12,7 @@ import RepostButton from './RepostButton'
 import BookmarkButton from './BookmarkButton'
 import CommentSection from './CommentSection'
 import ZoomableImage from './ZoomableImage'
+import VideoPlayer from './VideoPlayer'
 import './PostViewerModal.css'
 
 function getViewerImages(post) {
@@ -68,14 +69,16 @@ export default function PostViewerModal() {
         : Math.min(initialImageIndex, postImages.length - 1)
       : 0
 
+  const postId = post?._id
+  const postCommentsCount = post?.comments_count
   const handleCommentsCountChange = useCallback(
     (count) => {
       setCommentsCount(count)
-      if (post && count !== post.comments_count) {
+      if (postId && count !== postCommentsCount) {
         updateViewerPost?.({ comments_count: count })
       }
     },
-    [post, updateViewerPost]
+    [postId, postCommentsCount, updateViewerPost]
   )
 
   // Bloquea el scroll del fondo mientras el visor esta abierto y escucha Escape / Flechas
@@ -116,6 +119,10 @@ export default function PostViewerModal() {
   const isAuthor = Boolean(currentUser?._id && authorId && String(authorId) === String(currentUser._id))
   const authorLink = isAuthor ? '/profile' : `/users/${authorId}`
   const hasImage = postImages.length > 0
+  const postVideo = Array.isArray(post?.media)
+    ? post.media.find((item) => item?.type === 'video' && (item.url || item.playback_hls_url)) || null
+    : null
+  const hasMedia = hasImage || Boolean(postVideo)
   const activeImage = hasImage ? postImages[activeImageIndex] : null
   const isConfirmingDelete = confirmDeleteId === post._id
 
@@ -156,7 +163,7 @@ export default function PostViewerModal() {
       onClick={() => closePostViewer?.()}
     >
       <div
-        className={`post-viewer${hasImage ? '' : ' post-viewer--no-media'}`}
+        className={`post-viewer${hasMedia ? '' : ' post-viewer--no-media'}`}
         onClick={(e) => e.stopPropagation()}
       >
         {hasList && (
@@ -215,6 +222,12 @@ export default function PostViewerModal() {
         >
           <X size={20} />
         </button>
+
+        {!hasImage && postVideo && (
+          <div className='post-viewer__media'>
+            <VideoPlayer key={postVideo.url || post._id} media={postVideo} />
+          </div>
+        )}
 
         {hasImage && activeImage && (
           <div className='post-viewer__media'>

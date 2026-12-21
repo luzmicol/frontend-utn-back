@@ -96,8 +96,7 @@ export default function VideoEditor({
   useEffect(() => {
     let active = true
     if (!video?.previewUrl || !duration) {
-      setFrames([])
-      return
+      return undefined
     }
     extractVideoFrames(video.previewUrl, duration, FRAME_COUNT).then((result) => {
       if (active) setFrames(result)
@@ -414,6 +413,77 @@ export default function VideoEditor({
               />
             )}
           </div>
+
+          {mode === 'cover' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.65rem', flexWrap: 'wrap' }}>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.35rem 0.7rem',
+                  borderRadius: '8px',
+                  background: 'rgba(124, 58, 237, 0.18)',
+                  border: '1px solid rgba(124, 58, 237, 0.45)',
+                  color: '#f4f4f5',
+                  fontSize: '0.8rem',
+                  cursor: loading ? 'not-allowed' : 'pointer'
+                }}
+              >
+                <ImageIcon size={14} />
+                <span>{video?.customPosterPreviewUrl ? 'Cambiar foto de portada' : 'Elegir foto de galería'}</span>
+                <input
+                  type='file'
+                  accept='image/*'
+                  hidden
+                  disabled={loading}
+                  onChange={(e) => {
+                    const imgFile = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!imgFile) return
+                    if (video?.customPosterPreviewUrl) {
+                      URL.revokeObjectURL(video.customPosterPreviewUrl)
+                    }
+                    onChange({
+                      customPosterFile: imgFile,
+                      customPosterPreviewUrl: URL.createObjectURL(imgFile)
+                    })
+                  }}
+                />
+              </label>
+
+              {video?.customPosterPreviewUrl && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <img
+                    src={video.customPosterPreviewUrl}
+                    alt='Portada personalizada'
+                    style={{ width: 44, height: 28, objectFit: 'cover', borderRadius: 6, border: '1px solid rgba(255,255,255,0.2)' }}
+                  />
+                  <button
+                    type='button'
+                    disabled={loading}
+                    onClick={() => {
+                      if (video?.customPosterPreviewUrl) {
+                        URL.revokeObjectURL(video.customPosterPreviewUrl)
+                      }
+                      onChange({ customPosterFile: null, customPosterPreviewUrl: '' })
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: '1px solid rgba(255,255,255,0.2)',
+                      color: '#d4d4d8',
+                      borderRadius: 6,
+                      padding: '0.2rem 0.5rem',
+                      fontSize: '0.75rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Usar frame del video
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

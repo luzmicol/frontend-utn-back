@@ -51,7 +51,7 @@
 .loop-video-poster-fallback {
   width: 100%;
   height: 100%;
-  background: radial-gradient(circle at center, rgba(124, 58, 237, 0.2), #07070a 70%);
+  background: linear-gradient(180deg, #141419 0%, #09090d 100%);
 }
 
 .loop-video-play-badge {
