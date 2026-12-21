@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Volume2, VolumeX, Maximize, RotateCcw } from 'lucide-react'
 import './VideoPlayer.css'
 
@@ -12,15 +12,40 @@ function formatDuration(seconds) {
 export default function VideoPlayer({ media }) {
   const videoRef = useRef(null)
   const containerRef = useRef(null)
+  const hideControlsTimerRef = useRef(null)
   const [activated, setActivated] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [posterFailed, setPosterFailed] = useState(false)
+  const [showControls, setShowControls] = useState(true)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(media?.duration || 0)
 
+  useEffect(() => {
+    return () => {
+      if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current)
+    }
+  }, [])
+
   if (!media?.url && !media?.playback_hls_url) return null
+
+  function scheduleHideControls() {
+    if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current)
+    hideControlsTimerRef.current = setTimeout(() => {
+      setShowControls(false)
+    }, 2200)
+  }
+
+  function revealControls(autoHide = true) {
+    setShowControls(true)
+    if (autoHide) {
+      scheduleHideControls()
+    } else if (hideControlsTimerRef.current) {
+      clearTimeout(hideControlsTimerRef.current)
+    }
+  }
 
   function getPreferredSource() {
     const probe = typeof document !== 'undefined' ? document.createElement('video') : null
@@ -38,6 +63,7 @@ export default function VideoPlayer({ media }) {
     setLoading(true)
     setActivated(true)
     setPlaying(true)
+    revealControls(true)
   }
 
   function togglePlay() {
@@ -45,8 +71,10 @@ export default function VideoPlayer({ media }) {
     if (!el) return
     if (el.paused) {
       el.play().catch(() => setError('No se pudo iniciar la reproducción.'))
+      revealControls(true)
     } else {
       el.pause()
+      revealControls(false)
     }
   }
 
@@ -55,6 +83,7 @@ export default function VideoPlayer({ media }) {
     if (!el) return
     el.muted = !el.muted
     setMuted(el.muted)
+    revealControls(playing)
   }
 
   function handleSeek(event) {
@@ -63,6 +92,7 @@ export default function VideoPlayer({ media }) {
     const next = Number(event.target.value)
     el.currentTime = next
     setCurrentTime(next)
+    revealControls(playing)
   }
 
   function handleFullscreen() {
@@ -78,7 +108,16 @@ export default function VideoPlayer({ media }) {
   }
 
   return (
-    <div ref={containerRef} className='loop-video-stage'>
+    <div
+      ref={containerRef}
+      className='loop-video-stage'
+      onMouseMove={() => {
+        if (activated) revealControls(playing)
+      }}
+      onMouseLeave={() => {
+        if (activated && playing) setShowControls(false)
+      }}
+    >
       {!activated ? (
         <button
           type='button'
@@ -86,18 +125,20 @@ export default function VideoPlayer({ media }) {
           onClick={handleActivate}
           aria-label='Reproducir video'
         >
-          {media.poster_url ? (
+          {media.poster_url && !posterFailed ? (
             <img
               src={media.poster_url}
               alt='Miniatura del video'
               className='loop-video-poster'
               loading='lazy'
+              onError={() => setPosterFailed(true)}
             />
           ) : (
             <div className='loop-video-poster-fallback' />
           )}
-          <span className='loop-video-play-circle' aria-hidden='true'>
-            <Play size={28} fill='currentColor' />
+          <span className='loop-video-poster-scrim' aria-hidden='true' />
+          <span className='loop-video-play-badge' aria-hidden='true'>
+            <Play size={26} fill='currentColor' />
           </span>
           {duration > 0 && (
             <span className='loop-video-duration-pill'>{formatDuration(duration)}</span>
@@ -112,10 +153,21 @@ export default function VideoPlayer({ media }) {
             poster={media.poster_url || undefined}
             playsInline
             autoPlay
-            preload='none'
+            preload='auto'
             onClick={togglePlay}
-            onPlaying={() => { setPlaying(true); setLoading(false) }}
-            onPause={() => setPlaying(false)}
+            onPlaying={() => {
+              setPlaying(true)
+              setLoading(false)
+              scheduleHideControls()
+            }}
+            onPause={() => {
+              setPlaying(false)
+              revealControls(false)
+            }}
+            onEnded={() => {
+              setPlaying(false)
+              revealControls(false)
+            }}
             onWaiting={() => setLoading(true)}
             onCanPlay={() => setLoading(false)}
             onLoadedMetadata={(e) => {
@@ -144,7 +196,7 @@ export default function VideoPlayer({ media }) {
             </div>
           )}
 
-          <div className='loop-video-controls'>
+          <div className={`loop-video-controls${!showControls && playing ? ' loop-video-controls--hidden' : ''}`}>
             <button type='button' className='loop-video-ctrl-btn' onClick={togglePlay} aria-label={playing ? 'Pausar' : 'Reproducir'}>
               {playing ? <Pause size={16} /> : <Play size={16} />}
             </button>

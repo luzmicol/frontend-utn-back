@@ -19,7 +19,7 @@ export function readLocalVideoMetadata(file) {
 
     video.onloadedmetadata = () => {
       const result = {
-        duration: Number.isFinite(video.duration) ? Math.round(video.duration) : null,
+        duration: Number.isFinite(video.duration) ? Number(video.duration.toFixed(1)) : null,
         width: video.videoWidth || null,
         height: video.videoHeight || null
       }
@@ -36,14 +36,25 @@ export function readLocalVideoMetadata(file) {
   })
 }
 
-export async function requestVideoUploadIntent(file) {
+export async function requestVideoUploadIntent(file, edits = {}) {
+  const body = {
+    media_type: 'video',
+    mime_type: file.type,
+    size_bytes: file.size
+  }
+  if (typeof edits.trim_start === 'number' && edits.trim_start > 0) {
+    body.trim_start = edits.trim_start
+  }
+  if (typeof edits.trim_end === 'number' && edits.trim_end > 0) {
+    body.trim_end = edits.trim_end
+  }
+  if (edits.mute === true) {
+    body.mute = true
+  }
+
   const response = await apiRequest('/api/media/intents', {
     method: 'POST',
-    body: {
-      media_type: 'video',
-      mime_type: file.type,
-      size_bytes: file.size
-    }
+    body
   })
   return response.data
 }
@@ -60,6 +71,9 @@ export function uploadVideoDirectToCloudinary(file, authorization, { onProgress,
     formData.append('public_id', authorization.public_id)
     if (authorization.context) {
       formData.append('context', authorization.context)
+    }
+    if (authorization.transformation) {
+      formData.append('transformation', authorization.transformation)
     }
 
     const abortHandler = () => {
