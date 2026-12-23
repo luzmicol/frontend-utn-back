@@ -4,11 +4,20 @@ import './ReportModal.css'
 
 const REASONS = [
   { value: 'spam', label: 'Spam o autopromoción abusiva' },
-  { value: 'harassment', label: 'Acoso o intimidación' },
+  { value: 'harassment', label: 'Acoso u hostigamiento' },
+  { value: 'bullying', label: 'Bullying o intimidación' },
+  { value: 'discrimination', label: 'Discriminación' },
   { value: 'hate_speech', label: 'Discurso de odio' },
-  { value: 'violence', label: 'Violencia o amenazas' },
-  { value: 'misinformation', label: 'Información falsa o engañosa' },
-  { value: 'nsfw', label: 'Contenido inapropiado (NSFW)' },
+  { value: 'impersonation', label: 'Suplantación de identidad' },
+  { value: 'threats', label: 'Amenazas' },
+  { value: 'nsfw', label: 'Contenido sexual inapropiado' },
+  { value: 'violence', label: 'Contenido violento' },
+  { value: 'scam', label: 'Estafas o fraude' },
+  { value: 'misleading_ads', label: 'Publicidad engañosa' },
+  { value: 'doxxing', label: 'Exposición de información personal' },
+  { value: 'illegal_content', label: 'Contenido ilegal' },
+  { value: 'fake_account', label: 'Cuenta falsa' },
+  { value: 'misinformation', label: 'Desinformación' },
   { value: 'other', label: 'Otro motivo' }
 ]
 
@@ -40,7 +49,7 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
         <h3>Reportar {tipoRecurso}</h3>
         {sent ? (
           <div>
-            <p className='report-modal-muted'>Gracias. Tu reporte fue registrado y será revisado por el equipo de moderación.</p>
+            <p className='report-modal-muted'>Gracias. Tu reporte fue registrado en Trust &amp; Safety y será revisado por el equipo.</p>
             <div className='report-modal-actions'>
               <button type='button' className='report-modal-btn report-modal-btn--primary' onClick={onClose}>Cerrar</button>
             </div>

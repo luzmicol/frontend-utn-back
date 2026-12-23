@@ -292,7 +292,7 @@ export default function ProfileScreen() {
     return () => {
       isMounted = false
     }
-  }, [targetUserId, isOwnRoute])
+  }, [targetUserId, isOwnRoute, currentUser?._id])
 
   // Sincronizacion liviana del perfil propio con currentUser sin recargar datos ni resetear pestaña/mensajes
   useEffect(() => {

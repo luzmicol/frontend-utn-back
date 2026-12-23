@@ -9,6 +9,7 @@ import ResendEmailVerificationScreen from './screens/ResendEmailVerificationScre
 import FeedScreen from './screens/FeedScreen/FeedScreen'
 import AppLayout from './Components/Layout/AppLayout'
 import AuthMiddleware from './Middleware/AuthMiddleware'
+import ErrorBoundary from './Components/UI/ErrorBoundary'
 
 const ExploreScreen = lazy(() => import('./screens/ExploreScreen/ExploreScreen'))
 const CommunitiesScreen = lazy(() => import('./screens/CommunitiesScreen/CommunitiesScreen'))
@@ -31,7 +32,8 @@ function RouteFallback() {
 
 const App = () => {
   return (
-    <Routes>
+    <ErrorBoundary>
+      <Routes>
       <Route element={<AuthMiddleware />}>
         <Route element={<AppLayout />}>
           <Route path='/' element={<FeedScreen />} />
@@ -62,7 +64,8 @@ const App = () => {
           </Suspense>
         }
       />
-    </Routes>
+      </Routes>
+    </ErrorBoundary>
   )
 }
 

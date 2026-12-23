@@ -205,13 +205,16 @@ export default function ExploreScreen() {
       const suggestedComms = cachedAllComms
         .filter((c) => !mySet.has(String(c._id)))
         .slice(0, FOR_YOU_COMMUNITIES_LIMIT)
-      setForYouPeople(cachedUsers)
-      setForYouCommunities(suggestedComms)
-      setForYouPosts(cachedPosts.posts)
-      setForYouPostsPage(1)
-      setForYouPostsHasMore(cachedPosts.hasMore)
-      setCommunities(cachedAllComms)
-      setMyCommunityIds(mySet)
+      Promise.resolve().then(() => {
+        if (!isMounted) return
+        setForYouPeople(cachedUsers)
+        setForYouCommunities(suggestedComms)
+        setForYouPosts(cachedPosts.posts)
+        setForYouPostsPage(1)
+        setForYouPostsHasMore(cachedPosts.hasMore)
+        setCommunities(cachedAllComms)
+        setMyCommunityIds(mySet)
+      })
       communitiesLoadedRef.current = true
     }
 
@@ -308,9 +311,12 @@ export default function ExploreScreen() {
     const cachedTrending = !force ? getCachedData('explore:trending')?.data : null
 
     if (cachedTrending) {
-      setTrendingPosts(cachedTrending.posts)
-      setTrendingPage(1)
-      setTrendingHasMore(cachedTrending.hasMore)
+      Promise.resolve().then(() => {
+        if (!isMounted) return
+        setTrendingPosts(cachedTrending.posts)
+        setTrendingPage(1)
+        setTrendingHasMore(cachedTrending.hasMore)
+      })
     }
 
     async function loadTrending() {
@@ -364,9 +370,12 @@ export default function ExploreScreen() {
     const cachedPeople = isDefaultQuery && !force ? getCachedData(defaultPeopleKey)?.data : null
 
     if (cachedPeople) {
-      setPeople(cachedPeople.people)
-      setPeoplePage(1)
-      setPeopleHasMore(cachedPeople.hasMore)
+      Promise.resolve().then(() => {
+        if (!isMounted) return
+        setPeople(cachedPeople.people)
+        setPeoplePage(1)
+        setPeopleHasMore(cachedPeople.hasMore)
+      })
     }
 
     async function loadPeople() {
@@ -442,8 +451,11 @@ export default function ExploreScreen() {
     const hasCached = Boolean(cachedAll && cachedMe)
 
     if (hasCached) {
-      setCommunities(cachedAll)
-      setMyCommunityIds(new Set(cachedMe.map((c) => String(c._id))))
+      Promise.resolve().then(() => {
+        if (!isMounted) return
+        setCommunities(cachedAll)
+        setMyCommunityIds(new Set(cachedMe.map((c) => String(c._id))))
+      })
     }
 
     async function loadCommunities() {
