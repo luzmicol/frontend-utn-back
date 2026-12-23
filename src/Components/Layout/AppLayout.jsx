@@ -9,6 +9,7 @@ import PostViewerModal from '../Post/PostViewerModal'
 import Sidebar from './Sidebar'
 import { NAV_ITEMS } from './navItems'
 import LogoutConfirmModal from './LogoutConfirmModal'
+import LegalAcceptanceGate from '../Legal/LegalAcceptanceGate'
 import './AppLayout.css'
 
 function RouteFallback() {
@@ -209,6 +210,7 @@ export default function AppLayout() {
       />
 
       <PostViewerModal />
+      <LegalAcceptanceGate />
     </div>
     </PostViewerProvider>
   )

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Check, Monitor, Moon, Sun, ShieldBan } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Check, Monitor, Moon, Sun, ShieldBan, Trash2 } from 'lucide-react'
 import { useTheme } from '../../context/ThemeContext'
+import { useAuth } from '../../context/AuthContext'
 import { getBlockedUsers, unblockUser } from '../../services/moderationService'
+import { deleteMyAccount } from '../../services/authService'
 import './SettingsScreen.css'
 
 const THEME_OPTIONS = [
@@ -27,9 +30,15 @@ const THEME_OPTIONS = [
 
 export default function SettingsScreen() {
   const { themePreference, resolvedTheme, setThemePreference } = useTheme()
+  const { logout } = useAuth()
+  const navigate = useNavigate()
   const [blockedUsers, setBlockedUsers] = useState([])
   const [loadingBlocked, setLoadingBlocked] = useState(true)
   const [blockedError, setBlockedError] = useState('')
+  const [deleteStep, setDeleteStep] = useState(0)
+  const [deletePhrase, setDeletePhrase] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -164,6 +173,117 @@ export default function SettingsScreen() {
               </li>
             ))}
           </ul>
+        )}
+      </div>
+
+      <div className='settings-card'>
+        <div className='settings-card__header'>
+          <h2 className='settings-card__title'>Documentos legales</h2>
+          <p className='settings-card__desc'>
+            Consultá las condiciones vigentes de LOOP en cualquier momento.
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', fontSize: '0.88rem' }}>
+          <Link to='/legal/terms'>Bases y Condiciones</Link>
+          <Link to='/legal/privacy'>Política de Privacidad</Link>
+          <Link to='/legal/guidelines'>Normas de Comunidad</Link>
+        </div>
+      </div>
+
+      <div className='settings-card'>
+        <div className='settings-card__header'>
+          <h2 className='settings-card__title' style={{ color: 'var(--error, #f87171)' }}>
+            <Trash2 size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+            Cuenta · Eliminar cuenta
+          </h2>
+          <p className='settings-card__desc'>
+            Podés eliminar tu cuenta de forma autogestionada. Se anonimizarán tus datos personales y se cerrarán todas tus sesiones.
+          </p>
+        </div>
+
+        {deleteStep === 0 && (
+          <button
+            type='button'
+            className='theme-option'
+            style={{ width: 'auto', borderColor: 'var(--error-border)', color: 'var(--error)' }}
+            onClick={() => { setDeleteStep(1); setDeletePhrase(''); setDeleteError('') }}
+          >
+            Eliminar mi cuenta
+          </button>
+        )}
+
+        {deleteStep === 1 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <p className='settings-card__desc'>
+              <strong>¿Estás seguro de que querés eliminar tu cuenta de LOOP?</strong> Perderás el acceso a tu perfil y a las funcionalidades de la plataforma. Esta acción no se puede deshacer una vez completado el proceso.
+            </p>
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <button type='button' className='theme-option' style={{ width: 'auto' }} onClick={() => setDeleteStep(0)}>Cancelar</button>
+              <button type='button' className='theme-option' style={{ width: 'auto', borderColor: 'var(--error-border)', color: 'var(--error)' }} onClick={() => setDeleteStep(2)}>
+                Continuar con la eliminación
+              </button>
+            </div>
+          </div>
+        )}
+
+        {deleteStep === 2 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <p className='settings-card__desc'>
+              Para confirmar, escribí exactamente: <code>quiero eliminar mi cuenta</code>
+            </p>
+            <input
+              type='text'
+              value={deletePhrase}
+              onChange={(e) => setDeletePhrase(e.target.value)}
+              placeholder='quiero eliminar mi cuenta'
+              style={{ padding: '0.55rem 0.75rem', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--glass-input-bg)', color: 'var(--text)' }}
+            />
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <button type='button' className='theme-option' style={{ width: 'auto' }} onClick={() => setDeleteStep(0)}>Cancelar</button>
+              <button
+                type='button'
+                disabled={deletePhrase !== 'quiero eliminar mi cuenta'}
+                className='theme-option'
+                style={{ width: 'auto', borderColor: 'var(--error-border)', color: 'var(--error)', opacity: deletePhrase === 'quiero eliminar mi cuenta' ? 1 : 0.45 }}
+                onClick={() => setDeleteStep(3)}
+              >
+                Confirmar frase
+              </button>
+            </div>
+          </div>
+        )}
+
+        {deleteStep === 3 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <p className='settings-card__desc'>
+              <strong>Confirmación final:</strong> al presionar el botón, tu cuenta será desactivada y anonimizada inmediatamente.
+            </p>
+            {deleteError && <p style={{ margin: 0, color: 'var(--error)', fontSize: '0.85rem' }}>{deleteError}</p>}
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <button type='button' className='theme-option' style={{ width: 'auto' }} disabled={deleting} onClick={() => setDeleteStep(0)}>Cancelar</button>
+              <button
+                type='button'
+                disabled={deleting}
+                className='theme-option'
+                style={{ width: 'auto', background: 'var(--error-bg)', borderColor: 'var(--error-border)', color: 'var(--error)', fontWeight: 600 }}
+                onClick={async () => {
+                  setDeleting(true)
+                  setDeleteError('')
+                  try {
+                    await deleteMyAccount(deletePhrase)
+                    logout()
+                    navigate('/login', { replace: true })
+                  } catch (err) {
+                    setDeleteError(err?.message || 'No se pudo eliminar la cuenta')
+                  } finally {
+                    setDeleting(false)
+                  }
+                }}
+              >
+                {deleting ? 'Eliminando...' : 'Eliminar definitivamente'}
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </section>

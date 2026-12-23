@@ -8,11 +8,26 @@ export async function login(email, password) {
     })
 }
 
-export async function register(username, email, password) {
+export async function register(username, email, password, accepted_terms = true, fecha_nacimiento = '') {
     return await apiRequest('/api/auth/register', {
         method: 'POST',
-        body: { username, email, password },
+        body: { username, email, password, accepted_terms, fecha_nacimiento },
         auth: false
+    })
+}
+
+export async function acceptLegalTerms() {
+    return await apiRequest('/api/users/me/legal-acceptance', { method: 'POST' })
+}
+
+export async function rejectLegalTerms() {
+    return await apiRequest('/api/users/me/legal-rejection', { method: 'POST' })
+}
+
+export async function deleteMyAccount(confirmation_phrase) {
+    return await apiRequest('/api/users/me', {
+        method: 'DELETE',
+        body: { confirmation_phrase }
     })
 }
 

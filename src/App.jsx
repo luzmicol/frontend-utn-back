@@ -19,6 +19,7 @@ const NotificationsScreen = lazy(() => import('./screens/NotificationsScreen/Not
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen/ProfileScreen'))
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen/SettingsScreen'))
 const ModerationScreen = lazy(() => import('./screens/ModerationScreen/ModerationScreen'))
+const LegalScreen = lazy(() => import('./screens/LegalScreen/LegalScreen'))
 const PostDetailScreen = lazy(() => import('./screens/PostDetailScreen/PostDetailScreen'))
 const NotFoundScreen = lazy(() => import('./screens/NotFoundScreen/NotFoundScreen'))
 
@@ -56,6 +57,9 @@ const App = () => {
       <Route path='/reset-password' element={<ResetPasswordScreen />} />
       <Route path='/verify-email' element={<VerifyEmailScreen />} />
       <Route path='/resend-email-verification' element={<ResendEmailVerificationScreen />} />
+      <Route path='/legal/terms' element={<Suspense fallback={<RouteFallback />}><LegalScreen docType='terms' /></Suspense>} />
+      <Route path='/legal/privacy' element={<Suspense fallback={<RouteFallback />}><LegalScreen docType='privacy' /></Suspense>} />
+      <Route path='/legal/guidelines' element={<Suspense fallback={<RouteFallback />}><LegalScreen docType='guidelines' /></Suspense>} />
       <Route
         path='*'
         element={
