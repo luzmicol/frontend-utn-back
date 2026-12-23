@@ -14,7 +14,13 @@ import {
   History,
   Bell,
   BookOpen,
-  Download
+  Download,
+  Search,
+  ChevronRight,
+  Zap,
+  Clock,
+  CheckCircle2,
+  GitMerge
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { getModerationUsers, revokeModeratedUserSessions, deactivateModeratedUser, reactivateModeratedUser } from '../../services/moderationService'
@@ -24,6 +30,7 @@ import {
   getTrustReports,
   getTrustReportDetail,
   updateTrustReport,
+  mergeTrustReports,
   getUserDossier,
   addUserNote,
   updateGranularUserRole,
@@ -41,22 +48,25 @@ import {
   getTrustAlerts,
   updateTrustAlert,
   getAuditLogs,
-  getPolicies
+  getPolicies,
+  upsertPolicy,
+  downloadReportsCsv
 } from '../../services/trustSafetyService'
+import { ReportsAreaChart, CategoryDonutChart, MiniSparkline } from '../../Components/Moderation/TrustCharts'
 import './ModerationScreen.css'
 
 const NAV_MODULES = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, perm: 'view_dashboard' },
-  { id: 'reports', label: 'Centro de Denuncias', icon: Flag, perm: 'view_reports' },
-  { id: 'users', label: 'Expedientes y Roles', icon: Users, perm: 'view_user_dossier' },
+  { id: 'reports', label: 'Centro de Denuncias', icon: Flag, perm: 'view_reports', countKey: 'reports_pending' },
+  { id: 'users', label: 'Usuarios y Roles', icon: Users, perm: 'view_user_dossier' },
   { id: 'sanctions', label: 'Sanciones', icon: Gavel, perm: 'view_user_dossier' },
-  { id: 'appeals', label: 'Apelaciones', icon: Scale, perm: 'view_appeals' },
+  { id: 'appeals', label: 'Apelaciones', icon: Scale, perm: 'view_appeals', countKey: 'pending_appeals' },
   { id: 'communities', label: 'Comunidades', icon: Building2, perm: 'moderate_communities' },
   { id: 'suspicious', label: 'Actividad Sospechosa', icon: Activity, perm: 'view_suspicious_activity' },
   { id: 'blocks', label: 'Bloqueos', icon: Ban, perm: 'view_blocks_analytics' },
   { id: 'analytics', label: 'Estadísticas & CSV', icon: BarChart3, perm: 'view_analytics' },
   { id: 'audit', label: 'Auditoría', icon: History, perm: 'view_audit_logs' },
-  { id: 'alerts', label: 'Alertas', icon: Bell, perm: 'view_alerts' },
+  { id: 'alerts', label: 'Alertas', icon: Bell, perm: 'view_alerts', countKey: 'open_alerts' },
   { id: 'policies', label: 'Políticas', icon: BookOpen, perm: 'view_policies' }
 ]
 
@@ -71,11 +81,24 @@ const STATUS_LABELS = {
   archived: 'Archivada'
 }
 
+const RESTRICTION_OPTIONS = [
+  { key: 'no_post', label: 'No publicar' },
+  { key: 'no_comment', label: 'No comentar' },
+  { key: 'no_message', label: 'No enviar mensajes' },
+  { key: 'no_create_community', label: 'No crear comunidades' },
+  { key: 'no_invite', label: 'No invitar a grupos' },
+  { key: 'no_follow', label: 'No seguir cuentas' },
+  { key: 'no_react', label: 'No reaccionar / repostear' },
+  { key: 'no_upload_media', label: 'No subir multimedia' }
+]
+
 export default function ModerationScreen() {
   const { user } = useAuth()
   const [trustCtx, setTrustCtx] = useState(null)
   const [activeTab, setActiveTab] = useState('dashboard')
   const [period, setPeriod] = useState('30d')
+  const [chartGranularity, setChartGranularity] = useState('day')
+  const [globalQuery, setGlobalQuery] = useState('')
 
   const [dashboard, setDashboard] = useState(null)
   const [reports, setReports] = useState([])
@@ -106,8 +129,10 @@ export default function ModerationScreen() {
   const [alerts, setAlerts] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
   const [policies, setPolicies] = useState([])
+  const [editingPolicy, setEditingPolicy] = useState(null)
 
   const [loading, setLoading] = useState(false)
+  const [exportingCsv, setExportingCsv] = useState(false)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
 
@@ -185,6 +210,19 @@ export default function ModerationScreen() {
     return () => { cancelled = true }
   }, [loadTabData])
 
+  function handleGlobalSearch(e) {
+    e.preventDefault()
+    const q = globalQuery.trim()
+    if (!q) return
+    if (q.startsWith('@') && hasPerm('view_user_dossier')) {
+      setUserSearch(q.slice(1))
+      setActiveTab('users')
+    } else if (hasPerm('view_reports')) {
+      setReportFilter((prev) => ({ ...prev, q }))
+      setActiveTab('reports')
+    }
+  }
+
   async function handleOpenReport(reportId) {
     setError('')
     try {
@@ -206,6 +244,20 @@ export default function ModerationScreen() {
       loadTabData()
     } catch (err) {
       setError(err?.message || 'No se pudo actualizar la denuncia')
+    }
+  }
+
+  async function handleMergeDuplicates(primaryId, relatedReports) {
+    const ids = relatedReports.map((r) => r._id)
+    if (!ids.length || !window.confirm(`¿Fusionar ${ids.length} denuncia(s) duplicadas en este caso principal?`)) return
+    setError('')
+    try {
+      await mergeTrustReports(primaryId, { duplicate_ids: ids, motivo: reportNote || 'Fusión de duplicados' })
+      setFeedback(`Se fusionaron ${ids.length} denuncia(s) correctamente.`)
+      await handleOpenReport(primaryId)
+      loadTabData()
+    } catch (err) {
+      setError(err?.message || 'No se pudieron fusionar las denuncias')
     }
   }
 
@@ -241,6 +293,16 @@ export default function ModerationScreen() {
     } catch (err) {
       setError(err?.message || 'No se pudo agregar la nota')
     }
+  }
+
+  function toggleRestriction(key) {
+    setSanctionForm((prev) => {
+      const exists = prev.restricciones.includes(key)
+      return {
+        ...prev,
+        restricciones: exists ? prev.restricciones.filter((r) => r !== key) : [...prev.restricciones, key]
+      }
+    })
   }
 
   async function handleIssueSanction(e) {
@@ -325,17 +387,54 @@ export default function ModerationScreen() {
     }
   }
 
-  // Vista para usuarios comunes: sus sanciones, apelaciones y políticas de LOOP
+  async function handleExportCsv() {
+    setExportingCsv(true)
+    setError('')
+    try {
+      await downloadReportsCsv(period)
+      setFeedback(`Informe CSV (${period}) descargado correctamente.`)
+    } catch (err) {
+      setError(err?.message || 'No se pudo descargar el CSV')
+    } finally {
+      setExportingCsv(false)
+    }
+  }
+
+  async function handleSavePolicy(e) {
+    e.preventDefault()
+    if (!editingPolicy) return
+    setError('')
+    try {
+      await upsertPolicy(editingPolicy.slug, {
+        titulo: editingPolicy.titulo,
+        contenido: editingPolicy.contenido,
+        resumen: editingPolicy.resumen || '',
+        categoria_denuncia: editingPolicy.categoria_denuncia || 'other',
+        sanciones_aplicables: editingPolicy.sanciones_aplicables || [],
+        motivo_cambio: editingPolicy.motivo_cambio || 'Actualización desde panel Trust & Safety'
+      })
+      setFeedback(`Política "${editingPolicy.titulo}" guardada con nueva versión auditada.`)
+      setEditingPolicy(null)
+      loadTabData()
+    } catch (err) {
+      setError(err?.message || 'No se pudo guardar la política')
+    }
+  }
+
+  // Vista para usuarios comunes: sus sanciones y apelaciones
   if (trustCtx && !isStaff) {
     return (
       <section className='ts-page'>
-        <header className='ts-header'>
-          <div>
-            <h1 className='ts-header__title'><Shield size={22} /> Centro de Seguridad y Apelaciones</h1>
-            <p className='ts-header__subtitle'>Consultá el estado de tu cuenta, sanciones activas y presentá apelaciones.</p>
+        <div className='ts-hero'>
+          <div className='ts-hero__brand'>
+            <span className='ts-hero__shield'><Shield size={24} /></span>
+            <div>
+              <h1 className='ts-hero__title'>Centro de Seguridad y Apelaciones</h1>
+              <p className='ts-hero__subtitle'>Consultá el estado de tu cuenta, sanciones activas y presentá apelaciones.</p>
+            </div>
           </div>
           <span className='ts-role-pill'>{user?.rol || 'user'}</span>
-        </header>
+        </div>
 
         {error && <div className='ts-alert ts-alert--error'>{error}</div>}
         {feedback && <div className='ts-alert ts-alert--ok'>{feedback}</div>}
@@ -387,21 +486,45 @@ export default function ModerationScreen() {
   }
 
   const visibleModules = NAV_MODULES.filter((m) => hasPerm(m.perm))
-  const maxCategory = Math.max(1, ...(dashboard?.charts?.by_category || []).map((c) => c.count))
+  const navCounts = {
+    reports_pending: dashboard?.kpis?.reports_pending || 0,
+    pending_appeals: dashboard?.kpis?.pending_appeals || 0,
+    open_alerts: dashboard?.alerts?.length || 0
+  }
+  const sparkValues = (dashboard?.charts?.daily_reports || []).slice(-10).map((d) => d.count)
 
   return (
     <section className='ts-page'>
-      <header className='ts-header'>
-        <div>
-          <h1 className='ts-header__title'>
-            <Shield size={24} /> LOOP Trust &amp; Safety
-          </h1>
-          <p className='ts-header__subtitle'>
-            Plataforma centralizada de seguridad, moderación, sanciones, apelaciones y auditoría.
-          </p>
+      <div className='ts-topbar'>
+        <form className='ts-search-form' onSubmit={handleGlobalSearch}>
+          <Search size={16} color='#8e8e93' />
+          <input
+            type='search'
+            placeholder='Buscar denuncias o @usuario y presionar Enter...'
+            value={globalQuery}
+            onChange={(e) => setGlobalQuery(e.target.value)}
+            aria-label='Buscar en Trust & Safety'
+          />
+        </form>
+        <div className='ts-topbar__right'>
+          <select className='ts-select' value={period} onChange={(e) => setPeriod(e.target.value)} aria-label='Período de análisis'>
+            <option value='7d'>Últimos 7 días</option>
+            <option value='30d'>Últimos 30 días</option>
+            <option value='90d'>Últimos 90 días</option>
+          </select>
+          <span className='ts-role-pill'>{trustCtx?.role || user?.rol}</span>
         </div>
-        <span className='ts-role-pill'>{trustCtx?.role || user?.rol}</span>
-      </header>
+      </div>
+
+      <div className='ts-hero'>
+        <div className='ts-hero__brand'>
+          <span className='ts-hero__shield'><Shield size={24} /></span>
+          <div>
+            <h1 className='ts-hero__title'>Trust &amp; Safety</h1>
+            <p className='ts-hero__subtitle'>Panel centralizado de moderación, sanciones, apelaciones y seguridad de LOOP</p>
+          </div>
+        </div>
+      </div>
 
       {error && <div className='ts-alert ts-alert--error'>{error}</div>}
       {feedback && <div className='ts-alert ts-alert--ok'>{feedback}</div>}
@@ -410,6 +533,7 @@ export default function ModerationScreen() {
         <nav className='ts-nav' aria-label='Módulos Trust & Safety'>
           {visibleModules.map((mod) => {
             const Icon = mod.icon
+            const count = mod.countKey ? navCounts[mod.countKey] : 0
             return (
               <button
                 key={mod.id}
@@ -417,8 +541,11 @@ export default function ModerationScreen() {
                 className={`ts-nav__btn${activeTab === mod.id ? ' ts-nav__btn--active' : ''}`}
                 onClick={() => setActiveTab(mod.id)}
               >
-                <Icon size={16} />
-                <span>{mod.label}</span>
+                <span className='ts-nav__btn-left'>
+                  <Icon size={16} />
+                  <span>{mod.label}</span>
+                </span>
+                {count > 0 && <span className='ts-nav__count'>{count}</span>}
               </button>
             )
           })}
@@ -429,64 +556,77 @@ export default function ModerationScreen() {
 
           {!loading && activeTab === 'dashboard' && dashboard && (
             <>
-              <div className='ts-card'>
-                <div className='ts-card__header'>
-                  <h2 className='ts-card__title'>Salud general de LOOP</h2>
-                  <select className='ts-select' value={period} onChange={(e) => setPeriod(e.target.value)} aria-label='Período'>
-                    <option value='7d'>Últimos 7 días</option>
-                    <option value='30d'>Últimos 30 días</option>
-                    <option value='90d'>Últimos 90 días</option>
-                  </select>
-                </div>
-                <div className='ts-kpi-grid'>
-                  <div className='ts-kpi'>
-                    <span className='ts-kpi__label'>Usuarios activos / totales</span>
-                    <strong className='ts-kpi__value'>{dashboard.kpis.active_users} / {dashboard.kpis.total_users}</strong>
-                    <span className='ts-kpi__meta'>+{dashboard.kpis.new_users} nuevos ({period})</span>
-                  </div>
-                  <div className='ts-kpi'>
-                    <span className='ts-kpi__label'>Denuncias pendientes</span>
-                    <strong className='ts-kpi__value'>{dashboard.kpis.reports_pending}</strong>
-                    <span className='ts-kpi__meta'>Críticas sin revisar: {dashboard.kpis.critical_unreviewed}</span>
-                  </div>
-                  <div className='ts-kpi'>
-                    <span className='ts-kpi__label'>Resueltas / Rechazadas</span>
-                    <strong className='ts-kpi__value'>{dashboard.kpis.reports_resolved} / {dashboard.kpis.reports_dismissed}</strong>
-                    <span className='ts-kpi__meta'>Promedio: {dashboard.kpis.avg_resolution_hours}h</span>
-                  </div>
-                  <div className='ts-kpi'>
-                    <span className='ts-kpi__label'>Suspendidos / Restringidos</span>
-                    <strong className='ts-kpi__value'>{dashboard.kpis.suspended_users} / {dashboard.kpis.restricted_users}</strong>
-                    <span className='ts-kpi__meta'>Apelaciones pendientes: {dashboard.kpis.pending_appeals}</span>
-                  </div>
-                </div>
+              <div className='ts-kpi-grid'>
+                <button type='button' className='ts-kpi' onClick={() => hasPerm('view_user_dossier') && setActiveTab('users')}>
+                  <span className='ts-kpi__top'><Users size={15} /> Usuarios totales</span>
+                  <strong className='ts-kpi__value'>{dashboard.kpis.total_users}</strong>
+                  <span className='ts-kpi__meta'>Activos: {dashboard.kpis.active_users} · +{dashboard.kpis.new_users} ({period})</span>
+                  <MiniSparkline values={sparkValues} />
+                </button>
+                <button type='button' className='ts-kpi' onClick={() => hasPerm('view_reports') && setActiveTab('reports')}>
+                  <span className='ts-kpi__top'><Flag size={15} /> Denuncias recibidas</span>
+                  <strong className='ts-kpi__value'>{dashboard.kpis.reports_total}</strong>
+                  <span className='ts-kpi__meta'>En período: {dashboard.kpis.reports_period} (prev: {dashboard.kpis.reports_period_prev})</span>
+                  <MiniSparkline values={sparkValues} />
+                </button>
+                <button type='button' className='ts-kpi' onClick={() => hasPerm('view_reports') && setActiveTab('reports')}>
+                  <span className='ts-kpi__top'><Clock size={15} /> Pendientes</span>
+                  <strong className='ts-kpi__value'>{dashboard.kpis.reports_pending}</strong>
+                  <span className='ts-kpi__meta'>Críticas sin revisar: {dashboard.kpis.critical_unreviewed}</span>
+                  <MiniSparkline values={sparkValues} />
+                </button>
+                <button type='button' className='ts-kpi' onClick={() => hasPerm('view_analytics') && setActiveTab('analytics')}>
+                  <span className='ts-kpi__top'><CheckCircle2 size={15} /> Resueltas</span>
+                  <strong className='ts-kpi__value'>{dashboard.kpis.reports_resolved}</strong>
+                  <span className='ts-kpi__meta'>Promedio: {dashboard.kpis.avg_resolution_hours}h</span>
+                  <MiniSparkline values={sparkValues} />
+                </button>
+                <button type='button' className='ts-kpi' onClick={() => hasPerm('view_user_dossier') && setActiveTab('sanctions')}>
+                  <span className='ts-kpi__top'><Ban size={15} /> Suspendidos</span>
+                  <strong className='ts-kpi__value'>{dashboard.kpis.suspended_users}</strong>
+                  <span className='ts-kpi__meta'>Restringidos: {dashboard.kpis.restricted_users}</span>
+                  <MiniSparkline values={sparkValues} />
+                </button>
               </div>
 
-              <div className='ts-charts-grid'>
+              <div className='ts-analytics-grid'>
                 <div className='ts-card'>
-                  <h3 className='ts-card__title'>Denuncias por categoría ({period})</h3>
-                  {dashboard.charts.by_category.length === 0 ? (
-                    <p className='ts-muted'>Sin denuncias en este período.</p>
-                  ) : (
-                    dashboard.charts.by_category.map((c) => (
-                      <div key={c.category} className='ts-bar-row'>
-                        <span>{c.category}</span>
-                        <div className='ts-bar-track'>
-                          <div className='ts-bar-fill' style={{ width: `${Math.round((c.count / maxCategory) * 100)}%` }} />
-                        </div>
-                        <strong>{c.count}</strong>
-                      </div>
-                    ))
-                  )}
+                  <div className='ts-card__header'>
+                    <h2 className='ts-card__title'><BarChart3 size={16} /> Evolución de denuncias</h2>
+                    <div className='ts-seg-control'>
+                      {[['day', 'Día'], ['week', 'Semana'], ['month', 'Mes']].map(([g, label]) => (
+                        <button
+                          key={g}
+                          type='button'
+                          className={`ts-seg-btn${chartGranularity === g ? ' ts-seg-btn--active' : ''}`}
+                          onClick={() => setChartGranularity(g)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <ReportsAreaChart dailyReports={dashboard.charts.daily_reports} granularity={chartGranularity} />
                 </div>
 
                 <div className='ts-card'>
-                  <h3 className='ts-card__title'>Alertas prioritarias</h3>
+                  <div className='ts-card__header'>
+                    <h2 className='ts-card__title'><Shield size={16} /> Denuncias por categoría</h2>
+                    <button type='button' className='ts-link-btn' onClick={() => setActiveTab('reports')}>Ver detalles →</button>
+                  </div>
+                  <CategoryDonutChart categories={dashboard.charts.by_category} />
+                </div>
+
+                <div className='ts-card'>
+                  <div className='ts-card__header'>
+                    <h2 className='ts-card__title'><Bell size={16} /> Alertas importantes</h2>
+                    <button type='button' className='ts-link-btn' onClick={() => setActiveTab('alerts')}>Ver todas →</button>
+                  </div>
                   {dashboard.alerts.length === 0 ? (
                     <p className='ts-muted'>Sin alertas abiertas actualmente.</p>
                   ) : (
                     <ul className='ts-list'>
-                      {dashboard.alerts.map((a) => (
+                      {dashboard.alerts.slice(0, 4).map((a) => (
                         <li key={a._id} className='ts-item'>
                           <div>
                             <span className={`ts-badge${a.prioridad === 'critical' ? ' ts-badge--critical' : ''}`}>{a.prioridad}</span>{' '}
@@ -497,6 +637,71 @@ export default function ModerationScreen() {
                       ))}
                     </ul>
                   )}
+                </div>
+              </div>
+
+              <div className='ts-bottom-grid'>
+                <div className='ts-card'>
+                  <div className='ts-card__header'>
+                    <h2 className='ts-card__title'><Flag size={16} /> Últimos reportes</h2>
+                    <button type='button' className='ts-link-btn' onClick={() => setActiveTab('reports')}>Ver todos →</button>
+                  </div>
+                  {!dashboard.recent_reports?.length ? (
+                    <p className='ts-muted'>Todavía no hay reportes registrados.</p>
+                  ) : (
+                    <div className='ts-table-wrap'>
+                      <table className='ts-table'>
+                        <thead>
+                          <tr>
+                            <th>Recurso</th>
+                            <th>Motivo</th>
+                            <th>Gravedad</th>
+                            <th>Estado</th>
+                            <th>Fecha</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dashboard.recent_reports.map((rep) => (
+                            <tr key={rep._id} onClick={() => { setActiveTab('reports'); handleOpenReport(rep._id) }}>
+                              <td><strong>{rep.tipo_recurso}</strong> · @{rep.fk_id_denunciante?.username || 'usuario'}</td>
+                              <td><span className='ts-badge'>{rep.motivo}</span></td>
+                              <td><span className={`ts-badge${rep.gravedad === 'critical' ? ' ts-badge--critical' : ''}`}>{rep.gravedad || 'medium'}</span></td>
+                              <td>{STATUS_LABELS[rep.estado] || rep.estado}</td>
+                              <td className='ts-muted'>{new Date(rep.fecha_creacion).toLocaleDateString()}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div className='ts-card'>
+                  <h2 className='ts-card__title'><Zap size={16} /> Acciones rápidas</h2>
+                  <div className='ts-quick-list'>
+                    {hasPerm('view_reports') && (
+                      <button type='button' className='ts-quick-btn' onClick={() => setActiveTab('reports')}>
+                        <span className='ts-quick-btn__left'><Flag size={15} /> Revisar denuncias</span>
+                        <ChevronRight size={15} />
+                      </button>
+                    )}
+                    {hasPerm('view_user_dossier') && (
+                      <button type='button' className='ts-quick-btn' onClick={() => setActiveTab('users')}>
+                        <span className='ts-quick-btn__left'><Users size={15} /> Gestionar usuarios</span>
+                        <ChevronRight size={15} />
+                      </button>
+                    )}
+                    {hasPerm('view_analytics') && (
+                      <button type='button' className='ts-quick-btn' onClick={() => setActiveTab('analytics')}>
+                        <span className='ts-quick-btn__left'><BarChart3 size={15} /> Ver estadísticas</span>
+                        <ChevronRight size={15} />
+                      </button>
+                    )}
+                    <button type='button' className='ts-quick-btn' onClick={() => setActiveTab('policies')}>
+                      <span className='ts-quick-btn__left'><BookOpen size={15} /> Políticas y reglas</span>
+                      <ChevronRight size={15} />
+                    </button>
+                  </div>
                 </div>
               </div>
             </>
@@ -567,13 +772,33 @@ export default function ModerationScreen() {
                   />
                   <div className='ts-actions'>
                     <button type='button' className='ts-btn' onClick={() => handleUpdateReport(selectedReportDetail.report._id, 'reviewing')}>En revisión</button>
-                    <button type='button' className='ts-btn' onClick={() => handleUpdateReport(selectedReportDetail.report._id, 'escalated')}>Escalar</button>
+                    {hasPerm('escalate_reports') && (
+                      <button type='button' className='ts-btn' onClick={() => handleUpdateReport(selectedReportDetail.report._id, 'escalated')}>Escalar</button>
+                    )}
                     <button type='button' className='ts-btn ts-btn--primary' onClick={() => handleUpdateReport(selectedReportDetail.report._id, 'resolved')}>Resolver</button>
                     <button type='button' className='ts-btn' onClick={() => handleUpdateReport(selectedReportDetail.report._id, 'dismissed')}>Rechazar</button>
-                    {(selectedReportDetail.report.tipo_recurso === 'post' || selectedReportDetail.report.tipo_recurso === 'comment') && (
-                      <button type='button' className='ts-btn ts-btn--danger' onClick={() => handleContentAction(selectedReportDetail.report.tipo_recurso, selectedReportDetail.report.recurso_id, 'hide')}>
-                        <FileWarning size={14} /> Ocultar contenido
+                    {hasPerm('merge_reports') && selectedReportDetail.related_reports.length > 0 && (
+                      <button type='button' className='ts-btn' onClick={() => handleMergeDuplicates(selectedReportDetail.report._id, selectedReportDetail.related_reports)}>
+                        <GitMerge size={14} /> Fusionar duplicados ({selectedReportDetail.related_reports.length})
                       </button>
+                    )}
+                    {(selectedReportDetail.report.tipo_recurso === 'post' || selectedReportDetail.report.tipo_recurso === 'comment') && (
+                      <>
+                        <button type='button' className='ts-btn ts-btn--danger' onClick={() => handleContentAction(selectedReportDetail.report.tipo_recurso, selectedReportDetail.report.recurso_id, 'hide')}>
+                          <FileWarning size={14} /> Ocultar contenido
+                        </button>
+                        {hasPerm('restore_content') && (
+                          <button type='button' className='ts-btn' onClick={() => handleContentAction(selectedReportDetail.report.tipo_recurso, selectedReportDetail.report.recurso_id, 'restore')}>
+                            Restaurar contenido
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {selectedReportDetail.report.tipo_recurso === 'post' && (
+                      <>
+                        <button type='button' className='ts-btn' onClick={() => handleContentAction('post', selectedReportDetail.report.recurso_id, 'mark_sensitive')}>Marcar sensible</button>
+                        <button type='button' className='ts-btn' onClick={() => handleContentAction('post', selectedReportDetail.report.recurso_id, 'lock_comments')}>Bloquear comentarios</button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -635,15 +860,18 @@ export default function ModerationScreen() {
                 <div className='ts-detail-box'>
                   <h3>Expediente de @{selectedDossier.user.username || selectedDossier.user.nombre}</h3>
                   <div className='ts-kpi-grid'>
-                    <div className='ts-kpi'><span className='ts-kpi__label'>Denuncias recibidas</span><strong>{selectedDossier.summary.reports_received}</strong></div>
-                    <div className='ts-kpi'><span className='ts-kpi__label'>Infracciones confirmadas</span><strong>{selectedDossier.summary.confirmed_infractions}</strong></div>
-                    <div className='ts-kpi'><span className='ts-kpi__label'>Sanciones activas</span><strong>{selectedDossier.summary.active_sanctions}</strong></div>
-                    <div className='ts-kpi'><span className='ts-kpi__label'>Bloqueos recibidos</span><strong>{selectedDossier.summary.blocks_received}</strong></div>
+                    <div className='ts-kpi'><span className='ts-kpi__top'>Denuncias recibidas</span><strong className='ts-kpi__value'>{selectedDossier.summary.reports_received}</strong></div>
+                    <div className='ts-kpi'><span className='ts-kpi__top'>Infracciones confirmadas</span><strong className='ts-kpi__value'>{selectedDossier.summary.confirmed_infractions}</strong></div>
+                    <div className='ts-kpi'><span className='ts-kpi__top'>Sanciones activas</span><strong className='ts-kpi__value'>{selectedDossier.summary.active_sanctions}</strong></div>
+                    <div className='ts-kpi'><span className='ts-kpi__top'>Bloqueos recibidos</span><strong className='ts-kpi__value'>{selectedDossier.summary.blocks_received}</strong></div>
+                    <div className='ts-kpi'><span className='ts-kpi__top'>Eventos sospechosos</span><strong className='ts-kpi__value'>{selectedDossier.summary.suspicious_events}</strong></div>
                   </div>
-                  <div className='ts-actions'>
-                    <input className='ts-input' placeholder='Agregar nota interna...' value={dossierNote} onChange={(e) => setDossierNote(e.target.value)} />
-                    <button type='button' className='ts-btn ts-btn--primary' onClick={() => handleAddDossierNote(selectedDossier.user._id)}>Guardar nota</button>
-                  </div>
+                  {hasPerm('add_user_note') && (
+                    <div className='ts-actions'>
+                      <input className='ts-input' placeholder='Agregar nota interna...' value={dossierNote} onChange={(e) => setDossierNote(e.target.value)} />
+                      <button type='button' className='ts-btn ts-btn--primary' onClick={() => handleAddDossierNote(selectedDossier.user._id)}>Guardar nota</button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -665,6 +893,20 @@ export default function ModerationScreen() {
                   <input className='ts-input' type='number' min='1' placeholder='Duración en horas (opcional)' value={sanctionForm.duracion_horas} onChange={(e) => setSanctionForm((f) => ({ ...f, duracion_horas: e.target.value }))} />
                   <input className='ts-input' placeholder='Regla infringida' value={sanctionForm.regla_infringida} onChange={(e) => setSanctionForm((f) => ({ ...f, regla_infringida: e.target.value }))} />
                 </div>
+                {(sanctionForm.tipo === 'restriction' || sanctionForm.tipo === 'partial_suspension') && (
+                  <div className='ts-checks-grid'>
+                    {RESTRICTION_OPTIONS.map((opt) => (
+                      <label key={opt.key} className='ts-check-label'>
+                        <input
+                          type='checkbox'
+                          checked={sanctionForm.restricciones.includes(opt.key)}
+                          onChange={() => toggleRestriction(opt.key)}
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
                 <textarea className='ts-textarea' rows={2} required placeholder='Motivo detallado de la sanción...' value={sanctionForm.motivo} onChange={(e) => setSanctionForm((f) => ({ ...f, motivo: e.target.value }))} />
                 <div className='ts-actions'>
                   <button type='submit' className='ts-btn ts-btn--primary'>Aplicar sanción</button>
@@ -784,15 +1026,16 @@ export default function ModerationScreen() {
               <div className='ts-card__header'>
                 <h2 className='ts-card__title'>Estadísticas Avanzadas y Exportación</h2>
                 {hasPerm('export_reports_csv') && (
-                  <a className='ts-btn ts-btn--primary' href={`/api/trust-safety/analytics/export.csv?period=${period}`} target='_blank' rel='noreferrer'>
-                    <Download size={14} /> Exportar CSV ({period})
-                  </a>
+                  <button type='button' className='ts-btn ts-btn--primary' onClick={handleExportCsv} disabled={exportingCsv}>
+                    <Download size={14} /> {exportingCsv ? 'Exportando...' : `Exportar CSV (${period})`}
+                  </button>
                 )}
               </div>
               <p className='ts-muted'>
                 Denuncias en período ({period}): <strong>{dashboard.kpis.reports_period}</strong> (período anterior: {dashboard.kpis.reports_period_prev}) ·
                 Tiempo medio de resolución: <strong>{dashboard.kpis.avg_resolution_hours}h</strong>.
               </p>
+              <ReportsAreaChart dailyReports={dashboard.charts.daily_reports} granularity={chartGranularity} />
             </div>
           )}
 
@@ -840,6 +1083,18 @@ export default function ModerationScreen() {
           {!loading && activeTab === 'policies' && (
             <div className='ts-card'>
               <h2 className='ts-card__title'>Políticas y Reglas de LOOP</h2>
+              {editingPolicy && (
+                <form className='ts-detail-box' onSubmit={handleSavePolicy}>
+                  <h3>Editando política: {editingPolicy.titulo}</h3>
+                  <input className='ts-input' required value={editingPolicy.titulo} onChange={(e) => setEditingPolicy((p) => ({ ...p, titulo: e.target.value }))} />
+                  <textarea className='ts-textarea' rows={4} required value={editingPolicy.contenido} onChange={(e) => setEditingPolicy((p) => ({ ...p, contenido: e.target.value }))} />
+                  <input className='ts-input' placeholder='Motivo del cambio (auditado)...' value={editingPolicy.motivo_cambio || ''} onChange={(e) => setEditingPolicy((p) => ({ ...p, motivo_cambio: e.target.value }))} />
+                  <div className='ts-actions'>
+                    <button type='submit' className='ts-btn ts-btn--primary'>Guardar nueva versión</button>
+                    <button type='button' className='ts-btn' onClick={() => setEditingPolicy(null)}>Cancelar</button>
+                  </div>
+                </form>
+              )}
               <ul className='ts-list'>
                 {policies.map((pol) => (
                   <li key={pol.slug} className='ts-item'>
@@ -848,6 +1103,9 @@ export default function ModerationScreen() {
                       <p>{pol.contenido}</p>
                       <p className='ts-muted'>Categoría asociada: {pol.categoria_denuncia} · Sanciones: {(pol.sanciones_aplicables || []).join(', ') || 'N/A'}</p>
                     </div>
+                    {hasPerm('manage_policies') && (
+                      <button type='button' className='ts-btn' onClick={() => setEditingPolicy({ ...pol, motivo_cambio: '' })}>Editar versión</button>
+                    )}
                   </li>
                 ))}
               </ul>

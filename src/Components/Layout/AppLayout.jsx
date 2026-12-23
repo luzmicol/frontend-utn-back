@@ -38,6 +38,7 @@ export default function AppLayout() {
   }, [mobileMenuOpen])
 
   const isMessagesRoute = location.pathname.startsWith('/messages')
+  const isModerationRoute = location.pathname.startsWith('/moderation')
   const isFeedRoute = location.pathname === '/'
   const mobileBottomItems = NAV_ITEMS.filter((item) => item.to !== '/settings')
   const badgeText = unreadCount > 99 ? '99+' : String(unreadCount)
@@ -160,7 +161,7 @@ export default function AppLayout() {
       <main className={`app-layout__main${isMessagesRoute ? ' app-layout__main--messages' : ''}`}>
         <div
           className={`app-layout__container${
-            isMessagesRoute
+            isMessagesRoute || isModerationRoute
               ? ' app-layout__container--wide'
               : isFeedRoute
                 ? ' app-layout__container--feed'

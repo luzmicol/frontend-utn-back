@@ -1,4 +1,27 @@
-import { apiRequest } from './apiClient'
+import { apiRequest, getAuthToken } from './apiClient'
+
+const RAW_API_URL = import.meta.env.VITE_APP_URL_BACKEND
+const API_URL = typeof RAW_API_URL === 'string' ? RAW_API_URL.trim().replace(/\/+$/, '') : ''
+
+export async function downloadReportsCsv(period = '30d') {
+  const token = getAuthToken()
+  const url = `${API_URL}/api/trust-safety/analytics/export.csv?period=${encodeURIComponent(period)}`
+  const res = await fetch(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}
+  })
+  if (!res.ok) {
+    throw new Error(`No se pudo exportar el CSV (HTTP ${res.status})`)
+  }
+  const blob = await res.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = `loop-trust-safety-${period}.csv`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(objectUrl)
+}
 
 export async function getMyTrustContext() {
   const res = await apiRequest('/api/trust-safety/me')
