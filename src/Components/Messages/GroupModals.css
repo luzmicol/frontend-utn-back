@@ -1,59 +1,84 @@
+/* ==========================================================================
+   LOOP — Modales de Mensajes (Crear Grupo, Info de Grupo, Reenviar)
+   Estilos Crystal UI acotados a .group-modal*
+   ========================================================================== */
+
 .group-modal__backdrop {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: rgba(6, 5, 12, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
 }
 
+:root[data-theme='light'] .group-modal__backdrop {
+  background-color: rgba(24, 25, 40, 0.32);
+}
+
 .group-modal {
-  width: min(460px, 100%);
-  max-height: min(600px, calc(100dvh - 32px));
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  width: min(468px, 100%);
+  max-height: min(620px, calc(100dvh - 32px));
+  background: var(--crystal-surface-strong, var(--surface));
+  backdrop-filter: var(--crystal-blur, blur(26px) saturate(160%));
+  -webkit-backdrop-filter: var(--crystal-blur, blur(26px) saturate(160%));
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--crystal-highlight, none), 0 24px 60px rgba(0, 0, 0, 0.44);
+  animation: groupModalEnter 0.18s ease-out;
+}
+
+:root[data-theme='light'] .group-modal {
+  box-shadow: var(--crystal-highlight, none), 0 24px 54px rgba(39, 40, 56, 0.16);
 }
 
 .group-modal__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--crystal-border, var(--border));
 }
 
 .group-modal__title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.04rem;
+  font-weight: 700;
+  letter-spacing: -0.018em;
   color: var(--text);
 }
 
 .group-modal__close {
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: 50%;
+  background: var(--crystal-surface-subtle);
   color: var(--text-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.group-modal__close:hover:not(:disabled) {
+  background: var(--crystal-surface-hover);
+  color: var(--text);
 }
 
 .group-modal__body {
-  padding: 14px 16px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 13px;
   overflow-y: auto;
 }
 
@@ -65,12 +90,12 @@
 
 .group-modal__avatar-pick {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
-  background-color: var(--primary-halo);
+  background: var(--crystal-active-bg);
   color: var(--primary-soft);
-  border: 1px solid var(--border);
+  border: 1px solid var(--crystal-active-border);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -89,10 +114,10 @@
   position: absolute;
   bottom: 0;
   right: 0;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background-color: var(--primary);
+  background: var(--crystal-cta-bg, var(--primary));
   color: var(--on-primary, #ffffff);
   display: inline-flex;
   align-items: center;
@@ -102,18 +127,21 @@
 .group-modal__input {
   flex: 1;
   min-width: 0;
-  background-color: var(--input-bg, var(--surface-elevated));
+  background-color: var(--crystal-input-bg, var(--surface-elevated));
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  padding: 8px 12px;
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: 13px;
+  padding: 9px 13px;
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.89rem;
   outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .group-modal__input:focus {
   border-color: var(--primary);
+  background-color: var(--crystal-input-bg-focus, var(--surface-elevated));
+  box-shadow: 0 0 0 3px var(--primary-halo);
 }
 
 .group-modal__search-wrap {
@@ -124,33 +152,34 @@
 
 .group-modal__search-icon {
   position: absolute;
-  left: 12px;
+  left: 13px;
   color: var(--text-muted);
   pointer-events: none;
 }
 
 .group-modal__input--search {
-  padding-left: 34px;
+  border-radius: var(--radius-pill);
+  padding-left: 36px;
 }
 
 .group-modal__section-label {
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.76rem;
+  font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .group-modal__list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-height: 220px;
+  gap: 5px;
+  max-height: 230px;
   overflow-y: auto;
 }
 
 .group-modal__empty {
-  margin: 16px 0;
+  margin: 18px 0;
   text-align: center;
   font-size: 0.84rem;
   color: var(--text-muted);
@@ -162,12 +191,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 10px;
-  border-radius: 10px;
+  padding: 8px 10px;
+  border-radius: 13px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text);
   text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
 .group-modal__user {
@@ -175,12 +205,12 @@
 }
 
 .group-modal__user:hover {
-  background-color: var(--surface-elevated);
+  background: var(--crystal-surface-hover);
 }
 
 .group-modal__user--selected {
-  background-color: var(--primary-halo);
-  border-color: var(--primary);
+  background: var(--crystal-active-bg);
+  border-color: var(--crystal-active-border);
 }
 
 .group-modal__user-meta {
@@ -203,23 +233,23 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
 .group-modal__check {
-  width: 19px;
-  height: 19px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid var(--crystal-border-strong, var(--border));
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .group-modal__check--active {
-  background-color: var(--primary);
-  border-color: var(--primary);
+  background: var(--crystal-cta-bg, var(--primary));
+  border-color: transparent;
   color: var(--on-primary, #ffffff);
 }
 
@@ -229,20 +259,22 @@
 }
 
 .group-modal__mini-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: transparent;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--crystal-border, var(--border));
+  background: var(--crystal-surface-subtle);
   color: var(--text-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
 }
 
 .group-modal__mini-btn:hover {
-  border-color: var(--primary);
+  border-color: var(--crystal-active-border);
+  background: var(--crystal-active-bg);
   color: var(--primary-soft);
 }
 
@@ -259,10 +291,10 @@
 }
 
 .group-modal__add-results {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 4px;
-  background-color: var(--surface-elevated);
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: 13px;
+  padding: 5px;
+  background: var(--crystal-surface-subtle);
 }
 
 .group-modal__footer,
@@ -276,8 +308,8 @@
 }
 
 .group-modal__leave-box {
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  border-top: 1px solid var(--crystal-border, var(--border));
   justify-content: flex-start;
 }
 
@@ -285,23 +317,35 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
+  padding: 8px 16px;
   border-radius: var(--radius-pill);
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
+  transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .group-modal__btn--primary {
-  background-color: var(--primary);
+  background: var(--crystal-cta-bg, var(--primary));
   color: var(--on-primary, #ffffff);
+  box-shadow: var(--crystal-cta-shadow, none);
+}
+
+.group-modal__btn--primary:hover:not(:disabled) {
+  background: var(--crystal-cta-bg-hover, var(--primary-dark));
+  transform: translateY(-1px);
 }
 
 .group-modal__btn--ghost {
-  background: transparent;
-  border-color: var(--border);
+  background: var(--crystal-surface-subtle);
+  border-color: var(--crystal-border, var(--border));
   color: var(--text-muted);
+}
+
+.group-modal__btn--ghost:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--crystal-border-strong);
 }
 
 .group-modal__btn--danger {
@@ -313,4 +357,22 @@
 .group-modal__btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  transform: none;
+}
+
+@keyframes groupModalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .group-modal {
+    background: var(--glass-bg-fallback, var(--surface));
+  }
 }

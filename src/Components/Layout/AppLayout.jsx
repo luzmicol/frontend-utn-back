@@ -10,6 +10,7 @@ import Sidebar from './Sidebar'
 import { NAV_ITEMS } from './navItems'
 import LogoutConfirmModal from './LogoutConfirmModal'
 import LegalAcceptanceGate from '../Legal/LegalAcceptanceGate'
+import AppFooter from './AppFooter'
 import './AppLayout.css'
 
 function RouteFallback() {
@@ -172,6 +173,7 @@ export default function AppLayout() {
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>
+          {!isMessagesRoute && <AppFooter />}
         </div>
       </main>
 

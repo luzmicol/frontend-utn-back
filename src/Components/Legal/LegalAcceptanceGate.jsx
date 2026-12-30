@@ -4,9 +4,9 @@ import { useAuth } from '../../context/AuthContext'
 import { acceptLegalTerms, rejectLegalTerms } from '../../services/authService'
 
 const FALLBACK_LEGAL_VERSIONS = {
-  terms: '1.1.0',
-  privacy: '1.1.0',
-  guidelines: '1.1.0'
+  terms: '1.0.0',
+  privacy: '1.0.0',
+  guidelines: '1.0.0'
 }
 
 export default function LegalAcceptanceGate() {
@@ -66,7 +66,7 @@ export default function LegalAcceptanceGate() {
     <div
       role='dialog'
       aria-modal='true'
-      aria-label='Actualización de condiciones legales'
+      aria-label='Aceptación de condiciones legales'
       style={{
         position: 'fixed',
         inset: 0,
@@ -92,9 +92,9 @@ export default function LegalAcceptanceGate() {
           gap: '0.9rem'
         }}
       >
-        <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Actualizamos las condiciones de LOOP</h2>
+        <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Condiciones de uso de LOOP</h2>
         <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-          Para continuar usando LOOP es necesario revisar y aceptar la versión vigente ({displayVersion}) de nuestras{' '}
+          Para utilizar las funciones sociales de LOOP es necesario revisar y aceptar la versión {displayVersion} (publicada el 30 de diciembre de 2026) de nuestras{' '}
           <Link to='/legal/terms' target='_blank' rel='noreferrer'>Bases y Condiciones</Link>,{' '}
           <Link to='/legal/privacy' target='_blank' rel='noreferrer'>Política de Privacidad</Link> y{' '}
           <Link to='/legal/guidelines' target='_blank' rel='noreferrer'>Normas de Comunidad</Link>.
@@ -102,7 +102,7 @@ export default function LegalAcceptanceGate() {
 
         {rejectedInfo && (
           <div style={{ padding: '0.75rem', borderRadius: '10px', background: 'var(--error-bg)', border: '1px solid var(--error-border)', fontSize: '0.84rem' }}>
-            No podrás utilizar las funciones sociales con las condiciones anteriores. Tenés un plazo de gracia de {rejectedInfo.grace_days || 30} días para aceptarlas o{' '}
+            No podrás utilizar las funciones sociales sin aceptar las condiciones vigentes. Tenés un plazo de gracia de {rejectedInfo.grace_days || 30} días para aceptarlas o{' '}
             <Link to='/settings' style={{ color: 'var(--primary-soft)', fontWeight: 600 }}>eliminar tu cuenta desde Configuración</Link>.
           </div>
         )}

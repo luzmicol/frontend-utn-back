@@ -42,6 +42,48 @@
   --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   --glass-input-bg: rgba(0, 0, 0, 0.34);
 
+  /* Crystal UI / Liquid Glass (tokens aditivos para Perfiles y Mensajes) */
+  --crystal-surface: linear-gradient(
+    158deg,
+    rgba(28, 26, 40, 0.78) 0%,
+    rgba(15, 14, 22, 0.72) 100%
+  );
+  --crystal-surface-strong: linear-gradient(
+    158deg,
+    rgba(32, 30, 46, 0.9) 0%,
+    rgba(17, 16, 25, 0.88) 100%
+  );
+  --crystal-surface-subtle: rgba(255, 255, 255, 0.042);
+  --crystal-surface-hover: rgba(255, 255, 255, 0.075);
+  --crystal-bar: rgba(14, 13, 21, 0.74);
+  --crystal-border: rgba(255, 255, 255, 0.095);
+  --crystal-border-strong: rgba(255, 255, 255, 0.15);
+  --crystal-border-accent: rgba(167, 139, 250, 0.38);
+  --crystal-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  --crystal-shadow: 0 16px 40px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --crystal-shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.34);
+  --crystal-blur: blur(24px) saturate(155%);
+  --crystal-input-bg: rgba(255, 255, 255, 0.048);
+  --crystal-input-bg-focus: rgba(255, 255, 255, 0.072);
+  --crystal-cta-bg: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #9870fa 0%, #8648f2 100%);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 8px 22px rgba(124, 58, 237, 0.36);
+  --crystal-active-bg: linear-gradient(135deg, rgba(139, 92, 246, 0.26) 0%, rgba(124, 58, 237, 0.15) 100%);
+  --crystal-active-border: rgba(167, 139, 250, 0.38);
+  --crystal-bubble-in: rgba(255, 255, 255, 0.068);
+  --crystal-bubble-in-border: rgba(255, 255, 255, 0.1);
+  --crystal-bubble-out: linear-gradient(135deg, rgba(139, 92, 246, 0.9) 0%, rgba(116, 58, 232, 0.88) 100%);
+  --crystal-bubble-out-border: rgba(196, 181, 253, 0.34);
+  --crystal-bubble-out-text: #ffffff;
+  --crystal-bubble-out-muted: rgba(255, 255, 255, 0.78);
+  --crystal-radius-lg: 22px;
+  --crystal-radius-md: 16px;
+  --crystal-radius-sm: 12px;
+  --crystal-online: #34d399;
+  --crystal-skeleton-base: rgba(255, 255, 255, 0.06);
+  --crystal-skeleton-shine: rgba(255, 255, 255, 0.12);
+  --crystal-ring-cutout: #161421;
+
   /* Mensajes del servidor */
   --error: #f87171;
   --error-bg: rgba(248, 113, 113, 0.12);
@@ -97,6 +139,45 @@
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
   --glass-shadow: 0 2px 10px rgba(39, 40, 56, 0.05), 0 1px 2px rgba(39, 40, 56, 0.03);
   --glass-input-bg: #F0F2F8;
+
+  /* Crystal UI / Liquid Glass (modo claro luminoso) */
+  --crystal-surface: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(249, 249, 254, 0.86) 100%
+  );
+  --crystal-surface-strong: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.97) 0%,
+    rgba(247, 247, 253, 0.94) 100%
+  );
+  --crystal-surface-subtle: rgba(124, 104, 210, 0.055);
+  --crystal-surface-hover: rgba(124, 104, 210, 0.095);
+  --crystal-bar: rgba(252, 252, 255, 0.82);
+  --crystal-border: rgba(39, 40, 56, 0.085);
+  --crystal-border-strong: rgba(39, 40, 56, 0.13);
+  --crystal-border-accent: rgba(122, 86, 228, 0.32);
+  --crystal-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --crystal-shadow: 0 12px 32px rgba(39, 40, 56, 0.07), 0 2px 6px rgba(39, 40, 56, 0.04);
+  --crystal-shadow-soft: 0 6px 18px rgba(39, 40, 56, 0.06);
+  --crystal-blur: blur(22px) saturate(145%);
+  --crystal-input-bg: #F1F2F9;
+  --crystal-input-bg-focus: #FFFFFF;
+  --crystal-cta-bg: linear-gradient(135deg, #8B68F0 0%, #744EE0 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #7E59EA 0%, #6842D6 100%);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 8px 20px rgba(122, 86, 228, 0.28);
+  --crystal-active-bg: linear-gradient(135deg, rgba(139, 104, 240, 0.15) 0%, rgba(122, 86, 228, 0.09) 100%);
+  --crystal-active-border: rgba(122, 86, 228, 0.28);
+  --crystal-bubble-in: rgba(244, 245, 252, 0.94);
+  --crystal-bubble-in-border: rgba(39, 40, 56, 0.085);
+  --crystal-bubble-out: linear-gradient(135deg, #8B68F0 0%, #744EE0 100%);
+  --crystal-bubble-out-border: rgba(116, 78, 224, 0.35);
+  --crystal-bubble-out-text: #ffffff;
+  --crystal-bubble-out-muted: rgba(255, 255, 255, 0.84);
+  --crystal-online: #059669;
+  --crystal-skeleton-base: rgba(39, 40, 56, 0.065);
+  --crystal-skeleton-shine: rgba(255, 255, 255, 0.72);
+  --crystal-ring-cutout: #fcfcfe;
 
   --error: #dc2626;
   --error-bg: rgba(220, 38, 38, 0.08);

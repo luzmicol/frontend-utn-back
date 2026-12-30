@@ -197,7 +197,16 @@ function RegisterScreen() {
         </label>
         <FormButton loading={loading}>Registrarse</FormButton>
         {validationError && <Alert variant='error'>{validationError}</Alert>}
-        {!validationError && error && !loading && <Alert variant='error'>{error}</Alert>}
+        {!validationError && error && !loading && (
+          <Alert variant='error'>
+            <div>{error}</div>
+            {String(error).toLowerCase().includes('verificac') && (
+              <Link className='alert__action' to='/resend-email-verification'>
+                Reenviar correo de verificación
+              </Link>
+            )}
+          </Alert>
+        )}
         {response && !loading && (
           response.data?.verification_email_sent === false ? (
             <Alert variant='error'>

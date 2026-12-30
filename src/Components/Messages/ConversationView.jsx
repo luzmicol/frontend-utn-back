@@ -56,6 +56,53 @@ function formatTime(dateString) {
   })
 }
 
+function getDateKey(dateString) {
+  if (!dateString) return ''
+  const d = new Date(dateString)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+}
+
+function formatDateSeparator(dateString) {
+  if (!dateString) return ''
+  const date = new Date(dateString)
+  if (Number.isNaN(date.getTime())) return ''
+
+  const now = new Date()
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const diffDays = Math.round((startOfToday.getTime() - startOfDate.getTime()) / 86400000)
+
+  if (diffDays === 0) return 'Hoy'
+  if (diffDays === 1) return 'Ayer'
+
+  const sameYear = date.getFullYear() === now.getFullYear()
+  return date.toLocaleDateString('es-AR', {
+    day: 'numeric',
+    month: 'long',
+    ...(sameYear ? {} : { year: 'numeric' })
+  })
+}
+
+function ChatMessagesSkeleton() {
+  return (
+    <div className='chat-skeleton-list' aria-busy='true' aria-label='Cargando mensajes'>
+      <div className='chat-skeleton-row'>
+        <span className='chat-skeleton chat-skeleton--bubble-md' />
+      </div>
+      <div className='chat-skeleton-row chat-skeleton-row--mine'>
+        <span className='chat-skeleton chat-skeleton--bubble-lg' />
+      </div>
+      <div className='chat-skeleton-row'>
+        <span className='chat-skeleton chat-skeleton--bubble-sm' />
+      </div>
+      <div className='chat-skeleton-row chat-skeleton-row--mine'>
+        <span className='chat-skeleton chat-skeleton--bubble-md' />
+      </div>
+    </div>
+  )
+}
+
 function formatSystemEventText(msg) {
   const actor = msg.fk_id_remitente?.nombre || 'Un usuario'
   const target = msg.fk_id_usuario_objetivo?.nombre || 'un participante'
@@ -194,6 +241,23 @@ export default function ConversationView({
       if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
     }
   }, [])
+
+  // Autoajuste suave de altura del composer segun el texto (hasta 120px)
+  // Si esta vacio o el formulario esta oculto (scrollHeight === 0), limpia el inline height para evitar colapsar el input
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    if (!text) {
+      el.style.height = ''
+      return
+    }
+    el.style.height = 'auto'
+    if (el.scrollHeight > 0) {
+      el.style.height = `${Math.min(el.scrollHeight, 120)}px`
+    } else {
+      el.style.height = ''
+    }
+  }, [text])
   const isGroup =
     conversation?.tipo === 'group' ||
     (Array.isArray(conversation?.miembros_grupo) && conversation.miembros_grupo.length > 0)
@@ -932,6 +996,10 @@ export default function ConversationView({
     }
   }
 
+  const typingNames = Object.values(typingUsers)
+  const isTypingActive = typingNames.length > 0
+  const isOtherOnline = Boolean(!isGroup && otherUser?._id && onlineUsers[String(otherUser._id)]?.online)
+
   return (
     <div className='chat-view'>
       <header className='chat-view__header'>
@@ -941,44 +1009,62 @@ export default function ConversationView({
           onClick={onBack}
           aria-label='Volver a conversaciones'
         >
-          <ArrowLeft size={18} />
+          <ArrowLeft size={19} />
         </button>
 
         {isGroup ? (
           <div className='chat-view__group-header'>
             {conversation.imagen_url ? (
-              <Avatar name={conversation.nombre || 'Grupo'} avatarUrl={conversation.imagen_url} size='sm' priority />
+              <Avatar name={conversation.nombre || 'Grupo'} avatarUrl={conversation.imagen_url} size='md' priority />
             ) : (
-              <span className='group-avatar-fallback' aria-hidden='true'>
+              <span className='group-avatar-fallback group-avatar-fallback--md' aria-hidden='true'>
                 <Users size={18} />
               </span>
             )}
             <div className='chat-view__group-meta'>
               <span className='chat-view__name'>{conversation.nombre || 'Grupo'}</span>
-              <span className='chat-view__group-members'>
-                {(conversation.participantes || [])
-                  .map((p) => p?.nombre)
-                  .filter(Boolean)
-                  .join(', ')}
-              </span>
+              {isTypingActive ? (
+                <span className='chat-view__status-text chat-view__status-text--typing'>
+                  {typingNames.length === 1
+                    ? `${typingNames[0]} está escribiendo...`
+                    : `${typingNames.slice(0, 2).join(', ')} están escribiendo...`}
+                </span>
+              ) : (
+                <span className='chat-view__group-members'>
+                  {(conversation.participantes || [])
+                    .map((p) => p?.nombre)
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+              )}
             </div>
             <button
               type='button'
               className='chat-view__group-info-btn'
               onClick={() => setShowGroupInfo(true)}
-              aria-label='Ver informacion del grupo'
-              title='Informacion del grupo'
+              aria-label='Ver información del grupo'
+              title='Información del grupo'
             >
               <Info size={18} strokeWidth={2} />
             </button>
           </div>
         ) : otherUser && (
           <Link to={`/users/${otherUser._id}`} className='chat-view__user'>
-            <Avatar name={otherUser.nombre} avatarUrl={otherUser.avatar_url} size='sm' priority />
+            <span className='chat-view__avatar-wrap'>
+              <Avatar name={otherUser.nombre} avatarUrl={otherUser.avatar_url} size='md' priority />
+              {isOtherOnline && (
+                <span className='chat-view__presence-dot' aria-hidden='true' />
+              )}
+            </span>
             <div className='chat-view__user-meta'>
               <span className='chat-view__name'>{otherUser.nombre}</span>
-              {onlineUsers[String(otherUser._id)]?.online ? (
-                <span className='chat-view__username' style={{ color: '#4ade80' }}>
+              {isTypingActive ? (
+                <span className='chat-view__status-text chat-view__status-text--typing'>
+                  Escribiendo...
+                </span>
+              ) : isOtherOnline ? (
+                <span className='chat-view__status-text chat-view__status-text--online'>
+                  <span className='chat-view__online-pip' aria-hidden='true' />
                   En línea
                 </span>
               ) : otherUser.username ? (
@@ -1002,25 +1088,65 @@ export default function ConversationView({
           </button>
         )}
 
-        {loading && <p className='chat-view__status'>Cargando mensajes...</p>}
+        {loading && <ChatMessagesSkeleton />}
 
         {!loading && messages.length === 0 && (
-          <p className='chat-view__status'>
-            Todavia no hay mensajes. Envia el primero para iniciar la charla.
-          </p>
+          <div className='chat-view__empty'>
+            <p className='chat-view__empty-title'>Iniciá la conversación</p>
+            <p className='chat-view__status'>
+              Todavía no hay mensajes. Enviá el primero para comenzar a chatear.
+            </p>
+          </div>
         )}
 
         {!loading &&
-          messages.map((msg) => {
+          messages.map((msg, index) => {
+            const prevMsg = index > 0 ? messages[index - 1] : null
+            const nextMsg = index < messages.length - 1 ? messages[index + 1] : null
+            const currentDateKey = getDateKey(msg.fecha_creacion)
+            const prevDateKey = prevMsg ? getDateKey(prevMsg.fecha_creacion) : ''
+            const nextDateKey = nextMsg ? getDateKey(nextMsg.fecha_creacion) : ''
+            const showDateSeparator = Boolean(currentDateKey && currentDateKey !== prevDateKey)
+
+            const dateSeparatorNode = showDateSeparator ? (
+              <div className='chat-date-separator' role='separator'>
+                <span className='chat-date-separator__pill'>
+                  {formatDateSeparator(msg.fecha_creacion)}
+                </span>
+              </div>
+            ) : null
+
             if (msg.tipo === 'system') {
               return (
-                <div key={msg._id} className='chat-system-event' role='status'>
-                  <span className='chat-system-event__pill'>
-                    {formatSystemEventText(msg)}
-                  </span>
+                <div key={msg._id} className='chat-message-block'>
+                  {dateSeparatorNode}
+                  <div className='chat-system-event' role='status'>
+                    <span className='chat-system-event__pill'>
+                      {formatSystemEventText(msg)}
+                    </span>
+                  </div>
                 </div>
               )
             }
+
+            const senderId = String(msg.fk_id_remitente?._id || msg.fk_id_remitente || '')
+            const prevSenderId = prevMsg && prevMsg.tipo !== 'system'
+              ? String(prevMsg.fk_id_remitente?._id || prevMsg.fk_id_remitente || '')
+              : ''
+            const nextSenderId = nextMsg && nextMsg.tipo !== 'system'
+              ? String(nextMsg.fk_id_remitente?._id || nextMsg.fk_id_remitente || '')
+              : ''
+
+            const isGroupedWithPrev =
+              Boolean(prevMsg) &&
+              !showDateSeparator &&
+              prevSenderId === senderId &&
+              Math.abs(new Date(msg.fecha_creacion).getTime() - new Date(prevMsg.fecha_creacion).getTime()) < 5 * 60 * 1000
+            const isGroupedWithNext =
+              Boolean(nextMsg) &&
+              currentDateKey === nextDateKey &&
+              nextSenderId === senderId &&
+              Math.abs(new Date(nextMsg.fecha_creacion).getTime() - new Date(msg.fecha_creacion).getTime()) < 5 * 60 * 1000
 
             const isMine = msg.fk_id_remitente?._id === currentUser?._id
             const otherId = otherUser?._id
@@ -1031,169 +1157,171 @@ export default function ConversationView({
               isMine && otherId && (msg.entregado_a || []).includes(otherId)
             )
             return (
-              <div
-                key={msg._id}
-                data-message-id={msg._id}
-                className={`chat-bubble-row${isMine ? ' chat-bubble-row--mine' : ''}`}
-              >
+              <div key={msg._id} className='chat-message-block'>
+                {dateSeparatorNode}
                 <div
-                  className={`chat-bubble${isMine ? ' chat-bubble--mine' : ''}${highlightedId === msg._id ? ' chat-bubble--highlighted' : ''}`}
-                  onTouchStart={(e) => handleBubbleTouchStart(e, msg)}
-                  onTouchMove={handleBubbleTouchMove}
-                  onTouchEnd={handleBubbleTouchEnd}
-                  onTouchCancel={handleBubbleTouchEnd}
+                  data-message-id={msg._id}
+                  className={`chat-bubble-row${isMine ? ' chat-bubble-row--mine' : ''}${isGroupedWithPrev ? ' chat-bubble-row--grouped-prev' : ''}`}
                 >
-                  <button
-                    type='button'
-                    className='chat-bubble__menu-trigger'
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      const rect = e.currentTarget.getBoundingClientRect()
-                      openContextMenuAt(msg, isMine ? rect.right - 188 : rect.left, rect.bottom + 4)
-                    }}
-                    aria-label='Opciones del mensaje'
-                    title='Opciones'
+                  <div
+                    className={`chat-bubble${isMine ? ' chat-bubble--mine' : ''}${isGroupedWithPrev ? ' chat-bubble--grouped-prev' : ''}${isGroupedWithNext ? ' chat-bubble--grouped-next' : ''}${highlightedId === msg._id ? ' chat-bubble--highlighted' : ''}`}
+                    onTouchStart={(e) => handleBubbleTouchStart(e, msg)}
+                    onTouchMove={handleBubbleTouchMove}
+                    onTouchEnd={handleBubbleTouchEnd}
+                    onTouchCancel={handleBubbleTouchEnd}
                   >
-                    <ChevronDown size={15} />
-                  </button>
+                    <button
+                      type='button'
+                      className='chat-bubble__menu-trigger'
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        const rect = e.currentTarget.getBoundingClientRect()
+                        openContextMenuAt(msg, isMine ? rect.right - 188 : rect.left, rect.bottom + 4)
+                      }}
+                      aria-label='Opciones del mensaje'
+                      title='Opciones'
+                    >
+                      <ChevronDown size={15} />
+                    </button>
 
-                  {msg.reenviado && (
-                    <span className='chat-bubble__forwarded'>
-                      <Forward size={11} /> Reenviado
-                    </span>
-                  )}
-
-                  {isGroup && !isMine && msg.fk_id_remitente?.nombre && (
-                    <span className='chat-bubble__sender'>
-                      {msg.fk_id_remitente.nombre}
-                    </span>
-                  )}
-
-                  {msg.fk_id_mensaje_respondido !== null && msg.fk_id_mensaje_respondido !== undefined && (
-                    msg.fk_id_mensaje_respondido && msg.fk_id_mensaje_respondido.activo !== false ? (
-                      <button
-                        type='button'
-                        className='chat-reply-quote'
-                        onClick={() => handleJumpToMessage(msg.fk_id_mensaje_respondido._id)}
-                      >
-                        <span className='chat-reply-quote__author'>
-                          {msg.fk_id_mensaje_respondido.fk_id_remitente?.nombre || 'Usuario'}
-                        </span>
-                        <span className='chat-reply-quote__text'>
-                          {getMessageSnippet(msg.fk_id_mensaje_respondido)}
-                        </span>
-                      </button>
-                    ) : (
-                      <div className='chat-reply-quote chat-reply-quote--unavailable'>
-                        <span className='chat-reply-quote__text'>Mensaje no disponible</span>
-                      </div>
-                    )
-                  )}
-
-                  {msg.tipo === 'shared_post' && (
-                    msg.fk_id_publicacion_compartida ? (
-                      <Link
-                        to={`/posts/${msg.fk_id_publicacion_compartida._id}`}
-                        className='chat-shared-post'
-                      >
-                        <span className='chat-shared-post__badge'>Publicacion compartida</span>
-                        <div className='chat-shared-post__author'>
-                          <Avatar
-                            name={msg.fk_id_publicacion_compartida.fk_id_usuario?.nombre || 'Usuario'}
-                            avatarUrl={msg.fk_id_publicacion_compartida.fk_id_usuario?.avatar_url}
-                            size='xs'
-                          />
-                          <div className='chat-shared-post__author-meta'>
-                            <span className='chat-shared-post__author-name'>
-                              {msg.fk_id_publicacion_compartida.fk_id_usuario?.nombre || 'Usuario'}
-                            </span>
-                            {msg.fk_id_publicacion_compartida.fk_id_usuario?.username && (
-                              <span className='chat-shared-post__author-handle'>
-                                @{msg.fk_id_publicacion_compartida.fk_id_usuario.username}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {msg.fk_id_publicacion_compartida.contenido && (
-                          <p className='chat-shared-post__text'>
-                            {msg.fk_id_publicacion_compartida.contenido}
-                          </p>
-                        )}
-                        {msg.fk_id_publicacion_compartida.imagen_url && (
-                          <img
-                            src={msg.fk_id_publicacion_compartida.imagen_url}
-                            alt='Publicacion compartida'
-                            className='chat-shared-post__image'
-                          />
-                        )}
-                      </Link>
-                    ) : (
-                      <div className='chat-shared-post chat-shared-post--unavailable'>
-                        <span className='chat-shared-post__badge'>Publicacion compartida</span>
-                        <p className='chat-shared-post__unavailable-text'>
-                          Esta publicacion ya no esta disponible.
-                        </p>
-                      </div>
-                    )
-                  )}
-                  {msg.contenido && (
-                    <p className='chat-bubble__text'>{msg.contenido}</p>
-                  )}
-                  <div className='chat-bubble__meta'>
-                    <time className='chat-bubble__time'>{formatTime(msg.fecha_creacion)}</time>
-                    {isMine && (
-                      <span
-                        className={`chat-bubble__status${isReadByOther ? ' chat-bubble__status--read' : ''}`}
-                        aria-label={
-                          isReadByOther
-                            ? 'Visto'
-                            : isDeliveredToOther
-                              ? 'Entregado'
-                              : 'Enviado'
-                        }
-                        title={
-                          isReadByOther
-                            ? 'Visto'
-                            : isDeliveredToOther
-                              ? 'Entregado'
-                              : 'Enviado'
-                        }
-                      >
-                        {isReadByOther || isDeliveredToOther ? (
-                          <CheckCheck size={14} strokeWidth={2.2} />
-                        ) : (
-                          <Check size={14} strokeWidth={2.2} />
-                        )}
+                    {msg.reenviado && (
+                      <span className='chat-bubble__forwarded'>
+                        <Forward size={11} /> Reenviado
                       </span>
                     )}
-                  </div>
 
-                  {isMine && confirmDeleteId === msg._id && (
-                    <div className='chat-bubble__confirm'>
-                      <span>¿Eliminar?</span>
-                      <button
-                        type='button'
-                        className='chat-bubble__confirm-btn'
-                        onClick={() => setConfirmDeleteId(null)}
-                        disabled={deletingId === msg._id}
-                      >
-                        No
-                      </button>
-                      <button
-                        type='button'
-                        className='chat-bubble__confirm-btn chat-bubble__confirm-btn--danger'
-                        onClick={() => handleConfirmDelete(msg._id)}
-                        disabled={deletingId === msg._id}
-                      >
-                        {deletingId === msg._id ? '...' : 'Si'}
-                      </button>
+                    {isGroup && !isMine && !isGroupedWithPrev && msg.fk_id_remitente?.nombre && (
+                      <span className='chat-bubble__sender'>
+                        {msg.fk_id_remitente.nombre}
+                      </span>
+                    )}
+
+                    {msg.fk_id_mensaje_respondido !== null && msg.fk_id_mensaje_respondido !== undefined && (
+                      msg.fk_id_mensaje_respondido && msg.fk_id_mensaje_respondido.activo !== false ? (
+                        <button
+                          type='button'
+                          className='chat-reply-quote'
+                          onClick={() => handleJumpToMessage(msg.fk_id_mensaje_respondido._id)}
+                        >
+                          <span className='chat-reply-quote__author'>
+                            {msg.fk_id_mensaje_respondido.fk_id_remitente?.nombre || 'Usuario'}
+                          </span>
+                          <span className='chat-reply-quote__text'>
+                            {getMessageSnippet(msg.fk_id_mensaje_respondido)}
+                          </span>
+                        </button>
+                      ) : (
+                        <div className='chat-reply-quote chat-reply-quote--unavailable'>
+                          <span className='chat-reply-quote__text'>Mensaje no disponible</span>
+                        </div>
+                      )
+                    )}
+
+                    {msg.tipo === 'shared_post' && (
+                      msg.fk_id_publicacion_compartida ? (
+                        <Link
+                          to={`/posts/${msg.fk_id_publicacion_compartida._id}`}
+                          className='chat-shared-post'
+                        >
+                          <span className='chat-shared-post__badge'>Publicación compartida</span>
+                          <div className='chat-shared-post__author'>
+                            <Avatar
+                              name={msg.fk_id_publicacion_compartida.fk_id_usuario?.nombre || 'Usuario'}
+                              avatarUrl={msg.fk_id_publicacion_compartida.fk_id_usuario?.avatar_url}
+                              size='xs'
+                            />
+                            <div className='chat-shared-post__author-meta'>
+                              <span className='chat-shared-post__author-name'>
+                                {msg.fk_id_publicacion_compartida.fk_id_usuario?.nombre || 'Usuario'}
+                              </span>
+                              {msg.fk_id_publicacion_compartida.fk_id_usuario?.username && (
+                                <span className='chat-shared-post__author-handle'>
+                                  @{msg.fk_id_publicacion_compartida.fk_id_usuario.username}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {msg.fk_id_publicacion_compartida.contenido && (
+                            <p className='chat-shared-post__text'>
+                              {msg.fk_id_publicacion_compartida.contenido}
+                            </p>
+                          )}
+                          {msg.fk_id_publicacion_compartida.imagen_url && (
+                            <img
+                              src={msg.fk_id_publicacion_compartida.imagen_url}
+                              alt='Publicación compartida'
+                              className='chat-shared-post__image'
+                            />
+                          )}
+                        </Link>
+                      ) : (
+                        <div className='chat-shared-post chat-shared-post--unavailable'>
+                          <span className='chat-shared-post__badge'>Publicación compartida</span>
+                          <p className='chat-shared-post__unavailable-text'>
+                            Esta publicación ya no está disponible.
+                          </p>
+                        </div>
+                      )
+                    )}
+                    {msg.contenido && (
+                      <p className='chat-bubble__text'>{msg.contenido}</p>
+                    )}
+                    <div className='chat-bubble__meta'>
+                      <time className='chat-bubble__time'>{formatTime(msg.fecha_creacion)}</time>
+                      {isMine && (
+                        <span
+                          className={`chat-bubble__status${isReadByOther ? ' chat-bubble__status--read' : ''}`}
+                          aria-label={
+                            isReadByOther
+                              ? 'Visto'
+                              : isDeliveredToOther
+                                ? 'Entregado'
+                                : 'Enviado'
+                          }
+                          title={
+                            isReadByOther
+                              ? 'Visto'
+                              : isDeliveredToOther
+                                ? 'Entregado'
+                                : 'Enviado'
+                          }
+                        >
+                          {isReadByOther || isDeliveredToOther ? (
+                            <CheckCheck size={14} strokeWidth={2.2} />
+                          ) : (
+                            <Check size={14} strokeWidth={2.2} />
+                          )}
+                        </span>
+                      )}
                     </div>
-                  )}
+
+                    {isMine && confirmDeleteId === msg._id && (
+                      <div className='chat-bubble__confirm'>
+                        <span>¿Eliminar?</span>
+                        <button
+                          type='button'
+                          className='chat-bubble__confirm-btn'
+                          onClick={() => setConfirmDeleteId(null)}
+                          disabled={deletingId === msg._id}
+                        >
+                          No
+                        </button>
+                        <button
+                          type='button'
+                          className='chat-bubble__confirm-btn chat-bubble__confirm-btn--danger'
+                          onClick={() => handleConfirmDelete(msg._id)}
+                          disabled={deletingId === msg._id}
+                        >
+                          {deletingId === msg._id ? '...' : 'Sí'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )
           })}
-          {Object.keys(typingUsers).length > 0 && (
+          {isTypingActive && (
             <div className='chat-typing-bubble' aria-label='Escribiendo' role='status'>
               <span className='chat-typing-dot' />
               <span className='chat-typing-dot' />
@@ -1216,26 +1344,13 @@ export default function ConversationView({
       )}
 
       {newMessagesCount > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '0 0 6px' }}>
+        <div className='chat-new-messages-bar'>
           <button
             type='button'
+            className='chat-new-messages-btn'
             onClick={() => {
               setNewMessagesCount(0)
               scrollToBottom()
-            }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              borderRadius: '999px',
-              border: '1px solid rgba(139, 92, 246, 0.45)',
-              background: 'rgba(124, 58, 237, 0.92)',
-              color: '#ffffff',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)'
             }}
           >
             <ChevronDown size={15} />
@@ -1282,51 +1397,53 @@ export default function ConversationView({
           submitMessage()
         }}
       >
-        <EmojiPicker
-          placement='top'
-          align='left'
-          disabled={sending}
-          onSelect={(emoji) => {
-            insertEmojiAtCursor(inputRef, text, emoji, MAX_MESSAGE_LENGTH, setText)
-          }}
-        />
-        <textarea
-          id='chat-message-input'
-          name='chat_message'
-          ref={inputRef}
-          className='chat-view__input'
-          placeholder='Escribi un mensaje...'
-          value={text}
-          onChange={(e) => {
-            const val = e.target.value
-            setText(val)
-            if (socket && isConnected && conversation?._id) {
-              if (val.trim()) {
-                socket.emit('typing:start', { conversation_id: conversation._id })
-                if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
-                typingTimeoutRef.current = setTimeout(() => {
+        <div className='chat-view__composer-pill'>
+          <EmojiPicker
+            placement='top'
+            align='left'
+            disabled={sending}
+            onSelect={(emoji) => {
+              insertEmojiAtCursor(inputRef, text, emoji, MAX_MESSAGE_LENGTH, setText)
+            }}
+          />
+          <textarea
+            id='chat-message-input'
+            name='chat_message'
+            ref={inputRef}
+            className='chat-view__input'
+            placeholder='Escribí un mensaje...'
+            value={text}
+            onChange={(e) => {
+              const val = e.target.value
+              setText(val)
+              if (socket && isConnected && conversation?._id) {
+                if (val.trim()) {
+                  socket.emit('typing:start', { conversation_id: conversation._id })
+                  if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+                  typingTimeoutRef.current = setTimeout(() => {
+                    socket.emit('typing:stop', { conversation_id: conversation._id })
+                  }, 2000)
+                } else {
+                  if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
                   socket.emit('typing:stop', { conversation_id: conversation._id })
-                }, 2000)
-              } else {
-                if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
-                socket.emit('typing:stop', { conversation_id: conversation._id })
+                }
               }
-            }
-          }}
-          onKeyDown={handleKeyDown}
-          maxLength={MAX_MESSAGE_LENGTH}
-          rows={1}
-          readOnly={sending}
-        />
-        <button
-          type='submit'
-          className='chat-view__send'
-          onMouseDown={(e) => e.preventDefault()}
-          disabled={sending || !text.trim()}
-          aria-label='Enviar mensaje'
-        >
-          <Send size={16} />
-        </button>
+            }}
+            onKeyDown={handleKeyDown}
+            maxLength={MAX_MESSAGE_LENGTH}
+            rows={1}
+            readOnly={sending}
+          />
+          <button
+            type='submit'
+            className='chat-view__send'
+            onMouseDown={(e) => e.preventDefault()}
+            disabled={sending || !text.trim()}
+            aria-label='Enviar mensaje'
+          >
+            <Send size={16} />
+          </button>
+        </div>
       </form>
 
       {conversation?.estado === 'pending' &&

@@ -1,6 +1,21 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
-import { Bookmark, Calendar, Camera, FileText, Flag, Pencil, Repeat2, Trash2, UserCheck, UserPlus, Users, X } from 'lucide-react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import {
+  Bookmark,
+  Calendar,
+  Camera,
+  ChevronRight,
+  FileText,
+  Flag,
+  MessageCircle,
+  Pencil,
+  Repeat2,
+  Trash2,
+  UserCheck,
+  UserPlus,
+  Users,
+  X
+} from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import {
   checkUsernameAvailability,
@@ -17,6 +32,7 @@ import {
   updateMyUsername,
   uploadMyAvatar
 } from '../../services/userService'
+import { createOrGetConversation } from '../../services/conversationService'
 import { getPosts } from '../../services/postService'
 import { prepareAvatarFile } from '../../utils/imageOptimizer'
 import { fetchWithCache, getCachedData, invalidateCache } from '../../utils/memoryCache'
@@ -46,8 +62,53 @@ function formatRepostDate(dateString) {
   })
 }
 
+function ProfileHeroSkeleton() {
+  return (
+    <div className='profile-hero profile-hero--skeleton' aria-busy='true' aria-label='Cargando perfil'>
+      <div className='profile-cover profile-cover--skeleton' />
+      <div className='profile-hero__body'>
+        <div className='profile-hero__top-row'>
+          <div className='profile-hero__avatar-wrap'>
+            <span className='profile-skeleton profile-skeleton--avatar' />
+          </div>
+          <div className='profile-hero__actions'>
+            <span className='profile-skeleton profile-skeleton--pill' />
+          </div>
+        </div>
+        <div className='profile-hero__identity'>
+          <span className='profile-skeleton profile-skeleton--title' />
+          <span className='profile-skeleton profile-skeleton--sub' />
+          <span className='profile-skeleton profile-skeleton--bio' />
+        </div>
+        <div className='profile-skeleton profile-skeleton--stats' />
+      </div>
+    </div>
+  )
+}
+
+function ProfilePostsSkeleton() {
+  return (
+    <div className='profile-posts-list' aria-busy='true' aria-label='Cargando contenido'>
+      {[0, 1].map((item) => (
+        <div key={item} className='profile-post-skeleton'>
+          <div className='profile-post-skeleton__head'>
+            <span className='profile-skeleton profile-skeleton--mini-avatar' />
+            <div className='profile-post-skeleton__lines'>
+              <span className='profile-skeleton profile-skeleton--line-md' />
+              <span className='profile-skeleton profile-skeleton--line-sm' />
+            </div>
+          </div>
+          <span className='profile-skeleton profile-skeleton--line-full' />
+          <span className='profile-skeleton profile-skeleton--line-lg' />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function ProfileScreen() {
   const { user_id } = useParams()
+  const navigate = useNavigate()
   const { user: currentUser, setUser } = useAuth()
 
   const isOwnRoute = !user_id
@@ -81,6 +142,7 @@ export default function ProfileScreen() {
   const [error, setError] = useState(null)
   const [followBusy, setFollowBusy] = useState(false)
   const [followError, setFollowError] = useState(null)
+  const [startingMessage, setStartingMessage] = useState(false)
 
   // Estados de edicion de perfil propio (ningun cambio impacta en backend hasta "Guardar")
   const [isEditing, setIsEditing] = useState(false)
@@ -164,6 +226,7 @@ export default function ProfileScreen() {
 
       setError(null)
       setFollowError(null)
+      setStartingMessage(false)
       setActiveTab('posts')
       setIsEditing(false)
       setEditSuccess(null)
@@ -597,6 +660,26 @@ export default function ProfileScreen() {
     }
   }
 
+  async function handleSendMessage() {
+    if (startingMessage || !targetUserId || isOwnRoute) return
+
+    try {
+      setStartingMessage(true)
+      setFollowError(null)
+      const res = await createOrGetConversation(targetUserId)
+      const conv = res.data?.conversation
+      if (conv?._id) {
+        navigate(`/messages?chat=${encodeURIComponent(conv._id)}`)
+      } else {
+        navigate('/messages')
+      }
+    } catch (err) {
+      setFollowError(err.message || 'No se pudo iniciar la conversación.')
+    } finally {
+      setStartingMessage(false)
+    }
+  }
+
   async function handleLoadMorePosts() {
     if (loadingMorePosts || !hasMorePosts || !targetUserId) return
 
@@ -693,352 +776,384 @@ export default function ProfileScreen() {
   const canShowRemoveBtn = Boolean(previewUrl || (profile?.avatar_url && !removeAvatarPending))
 
   return (
-    <section className='loop-page'>
-      {loadingProfile && (
-        <div className='loop-empty'>
-          <p className='loop-empty__text'>Cargando perfil...</p>
-        </div>
-      )}
+    <section className='loop-page profile-page'>
+      {loadingProfile && <ProfileHeroSkeleton />}
 
       {!loadingProfile && error && <Alert variant='error'>{error}</Alert>}
 
       {!loadingProfile && !error && profile && (
         <>
           <header className='profile-hero'>
-            <div className='profile-hero__top'>
-              <div className='profile-hero__identity'>
-                <Avatar
-                  name={profile.nombre}
-                  avatarUrl={profile.avatar_url}
-                  size='lg'
-                />
-                <div className='profile-hero__info'>
-                  <h1 className='profile-hero__name'>{profile.nombre}</h1>
-                  {profile.username && (
-                    <span className='profile-hero__username'>@{profile.username}</span>
-                  )}
-                  {profile.bio && (
-                    <p className='profile-hero__bio'>{profile.bio}</p>
-                  )}
-                  {profile.fecha_creacion && (
-                    <span className='profile-hero__date'>
-                      <Calendar size={13} />
-                      Se unio en {formatJoinDate(profile.fecha_creacion)}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {isOwnRoute ? (
-                !isEditing && (
-                  <button
-                    type='button'
-                    className='profile-edit-btn'
-                    onClick={openEditForm}
-                  >
-                    <Pencil size={15} />
-                    <span>Editar perfil</span>
-                  </button>
-                )
-              ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  {followsMe && !isFollowing && (
-                    <span
-                      style={{
-                        fontSize: '0.78rem',
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: '999px',
-                        background: 'rgba(124, 58, 237, 0.18)',
-                        color: 'var(--primary-soft, #c4b5fd)',
-                        border: '1px solid rgba(124, 58, 237, 0.35)'
-                      }}
-                    >
-                      Te sigue
-                    </span>
-                  )}
-                  <button
-                    type='button'
-                    className={`profile-follow-btn${isFollowing ? ' profile-follow-btn--following' : ''}`}
-                    onClick={handleToggleFollow}
-                    disabled={followBusy}
-                    title={isFollowing ? 'Dejar de seguir' : 'Seguir'}
-                  >
-                    {isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
-                    <span>
-                      {followBusy
-                        ? 'Actualizando...'
-                        : isFollowing
-                          ? (followsMe ? 'Amigos' : 'Siguiendo')
-                          : 'Seguir'}
-                    </span>
-                  </button>
-                  {currentUser?._id && (
-                    <button
-                      type='button'
-                      className='profile-edit-btn'
-                      onClick={() => setShowReportModal(true)}
-                      aria-label='Reportar usuario'
-                      title='Reportar usuario'
-                    >
-                      <Flag size={15} />
-                      <span>Reportar</span>
-                    </button>
-                  )}
-                </div>
-              )}
+            <div className='profile-cover' aria-hidden='true'>
+              <div className='profile-cover__aurora' />
+              <div className='profile-cover__sheen' />
             </div>
 
-            {editSuccess && !isEditing && <Alert variant='success'>{editSuccess}</Alert>}
-            {followError && <Alert variant='error'>{followError}</Alert>}
-
-            {isOwnRoute && isEditing && (
-              <form className='profile-edit-form' onSubmit={handleSaveProfile}>
-                <div className='profile-edit-form__header'>
-                  <h2 className='profile-edit-form__title'>Editar perfil</h2>
-                  <button
-                    type='button'
-                    className='profile-edit-form__close'
-                    onClick={closeEditForm}
-                    disabled={savingProfile}
-                    aria-label='Cerrar edicion'
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-
-                <div className='profile-edit-form__avatar-row'>
+            <div className='profile-hero__body'>
+              <div className='profile-hero__top-row'>
+                <div className='profile-hero__avatar-wrap'>
                   <Avatar
-                    name={editName || profile.nombre}
-                    avatarUrl={editPreviewUrl}
+                    name={profile.nombre}
+                    avatarUrl={profile.avatar_url}
                     size='lg'
                   />
+                </div>
 
-                  <div className='profile-edit-form__avatar-actions'>
-                    <label className='profile-edit-form__file-btn'>
-                      <Camera size={15} />
-                      <span>{selectedFile ? 'Cambiar foto' : 'Seleccionar foto'}</span>
-                      <input
-                        id='edit-profile-avatar'
-                        name='profile_avatar'
-                        type='file'
-                        accept='image/jpeg,image/png,image/webp'
-                        onChange={handleFileChange}
-                        disabled={savingProfile}
-                        hidden
-                      />
-                    </label>
-
-                    {canShowRemoveBtn && (
+                <div className='profile-hero__actions'>
+                  {isOwnRoute ? (
+                    !isEditing && (
                       <button
                         type='button'
-                        className='profile-edit-form__remove-btn'
-                        onClick={handleMarkRemoveAvatar}
-                        disabled={savingProfile}
+                        className='profile-action-btn profile-action-btn--glass'
+                        onClick={openEditForm}
                       >
-                        <Trash2 size={14} />
-                        <span>Quitar foto</span>
+                        <Pencil size={15} />
+                        <span>Editar perfil</span>
                       </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className='profile-edit-form__field'>
-                  <label className='profile-edit-form__label' htmlFor='edit-profile-name'>
-                    Nombre
-                  </label>
-                  <input
-                    id='edit-profile-name'
-                    name='profile_name'
-                    type='text'
-                    autoComplete='name'
-                    className='profile-edit-form__input'
-                    value={editName}
-                    onChange={(e) => {
-                      setEditName(e.target.value)
-                      if (editError) setEditError(null)
-                    }}
-                    minLength={2}
-                    maxLength={50}
-                    disabled={savingProfile}
-                    required
-                  />
-                </div>
-
-                <div className='profile-edit-form__field'>
-                  <div className='profile-edit-form__label-row'>
-                    <label className='profile-edit-form__label' htmlFor='edit-profile-bio'>
-                      Biografia
-                    </label>
-                    <span className='profile-edit-form__counter'>
-                      {editBio.length}/{MAX_BIO_LENGTH}
-                    </span>
-                  </div>
-                  <textarea
-                    id='edit-profile-bio'
-                    className='profile-edit-form__input profile-edit-form__textarea'
-                    value={editBio}
-                    onChange={(e) => {
-                      setEditBio(e.target.value.slice(0, MAX_BIO_LENGTH))
-                      if (editError) setEditError(null)
-                    }}
-                    placeholder='Conta un poco sobre vos...'
-                    maxLength={MAX_BIO_LENGTH}
-                    rows={3}
-                    disabled={savingProfile}
-                  />
-                </div>
-
-                <div className='profile-edit-form__field'>
-                  <label className='profile-edit-form__label' htmlFor='edit-profile-username'>
-                    Username
-                  </label>
-                  <div className='profile-edit-form__username-wrap'>
-                    <span className='profile-edit-form__at'>@</span>
-                    <input
-                      id='edit-profile-username'
-                      name='profile_username'
-                      type='text'
-                      autoComplete='username'
-                      className='profile-edit-form__input profile-edit-form__input--username'
-                      value={editUsername}
-                      onChange={(e) => {
-                        const value = e.target.value.toLowerCase()
-                        setEditUsername(value)
-                        if (editError) setEditError(null)
-                        const normalized = value.trim()
-                        const current = (profile?.username || '').toLowerCase()
-                        if (!normalized || normalized === current) {
-                          setUsernameStatus({ state: 'idle', message: '' })
-                        } else if (normalized.length < 3 || normalized.length > 30) {
-                          setUsernameStatus({ state: 'invalid', message: 'Debe tener entre 3 y 30 caracteres.' })
-                        } else if (!USERNAME_REGEX.test(normalized)) {
-                          setUsernameStatus({ state: 'invalid', message: 'Solo letras, numeros, puntos y guion bajo.' })
-                        } else {
-                          setUsernameStatus({ state: 'checking', message: 'Verificando disponibilidad...' })
-                        }
-                      }}
-                      minLength={3}
-                      maxLength={30}
-                      disabled={savingProfile || isUsernameLocked}
-                    />
-                  </div>
-                  {isUsernameLocked ? (
-                    <span className='profile-edit-form__hint'>
-                      Podes volver a cambiar tu username el{' '}
-                      {nextUsernameChangeDate.toLocaleDateString('es-AR', {
-                        day: '2-digit',
-                        month: 'long',
-                        year: 'numeric'
-                      })}
-                      .
-                    </span>
-                  ) : usernameStatus.message ? (
-                    <span className={`profile-edit-form__status profile-edit-form__status--${usernameStatus.state}`}>
-                      {usernameStatus.message}
-                    </span>
+                    )
                   ) : (
-                    <span className='profile-edit-form__hint'>
-                      Podes cambiarlo una vez cada 7 dias.
+                    <>
+                      <button
+                        type='button'
+                        className={`profile-follow-btn${isFollowing ? ' profile-follow-btn--following' : ''}${isFollowing && followsMe ? ' profile-follow-btn--mutual' : ''}`}
+                        onClick={handleToggleFollow}
+                        disabled={followBusy}
+                        title={isFollowing ? 'Dejar de seguir' : 'Seguir'}
+                      >
+                        {isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
+                        <span>
+                          {followBusy
+                            ? 'Actualizando...'
+                            : isFollowing
+                              ? (followsMe ? 'Amigos' : 'Siguiendo')
+                              : 'Seguir'}
+                        </span>
+                      </button>
+
+                      {currentUser?._id && (
+                        <button
+                          type='button'
+                          className='profile-action-btn profile-action-btn--glass'
+                          onClick={handleSendMessage}
+                          disabled={startingMessage}
+                          aria-label='Enviar mensaje'
+                          title='Enviar mensaje'
+                        >
+                          <MessageCircle size={15} />
+                          <span>{startingMessage ? 'Abriendo...' : 'Mensaje'}</span>
+                        </button>
+                      )}
+
+                      {currentUser?._id && (
+                        <button
+                          type='button'
+                          className='profile-action-btn profile-action-btn--subtle'
+                          onClick={() => setShowReportModal(true)}
+                          aria-label='Reportar usuario'
+                          title='Reportar usuario'
+                        >
+                          <Flag size={15} />
+                          <span className='profile-action-btn__report-label'>Reportar</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className='profile-hero__identity'>
+                <div className='profile-hero__name-row'>
+                  <h1 className='profile-hero__name'>{profile.nombre}</h1>
+                  {!isOwnRoute && followsMe && !isFollowing && (
+                    <span className='profile-relation-badge'>Te sigue</span>
+                  )}
+                  {!isOwnRoute && followsMe && isFollowing && (
+                    <span className='profile-relation-badge profile-relation-badge--mutual'>
+                      Amigos mutuos
                     </span>
                   )}
                 </div>
 
-                {editError && <Alert variant='error'>{editError}</Alert>}
+                {profile.username && (
+                  <span className='profile-hero__username'>@{profile.username}</span>
+                )}
 
-                <div className='profile-edit-form__footer'>
-                  <button
-                    type='button'
-                    className='profile-edit-form__btn profile-edit-form__btn--ghost'
-                    onClick={closeEditForm}
-                    disabled={savingProfile}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type='submit'
-                    className='profile-edit-form__btn profile-edit-form__btn--primary'
-                    disabled={savingProfile}
-                  >
-                    {savingProfile ? 'Guardando...' : 'Guardar cambios'}
-                  </button>
-                </div>
-              </form>
-            )}
+                {profile.bio && (
+                  <p className='profile-hero__bio'>{profile.bio}</p>
+                )}
 
-            <div className='profile-metrics' aria-label='Estadisticas del perfil'>
-              <div className='profile-metric'>
-                <strong>{posts.length}</strong>
-                <span>Publicaciones</span>
+                {profile.fecha_creacion && (
+                  <div className='profile-hero__meta'>
+                    <span className='profile-hero__date'>
+                      <Calendar size={13} />
+                      <span>Se unió en {formatJoinDate(profile.fecha_creacion)}</span>
+                    </span>
+                  </div>
+                )}
               </div>
-              <button
-                type='button'
-                className={`profile-metric profile-metric--interactive${activeTab === 'followers' ? ' profile-metric--active' : ''}`}
-                onClick={() => setActiveTab('followers')}
-              >
-                <strong>{followers.length}</strong>
-                <span>Seguidores</span>
-              </button>
-              <button
-                type='button'
-                className={`profile-metric profile-metric--interactive${activeTab === 'following' ? ' profile-metric--active' : ''}`}
-                onClick={() => setActiveTab('following')}
-              >
-                <strong>{following.length}</strong>
-                <span>Siguiendo</span>
-              </button>
-            </div>
 
-            <nav className='profile-tabs' role='tablist' aria-label='Contenido del perfil'>
-              <button
-                type='button'
-                role='tab'
-                aria-selected={activeTab === 'posts'}
-                className={`profile-tab${activeTab === 'posts' ? ' profile-tab--active' : ''}`}
-                onClick={() => setActiveTab('posts')}
-              >
-                <FileText size={16} />
-                <span>Publicaciones</span>
-              </button>
-              <button
-                type='button'
-                role='tab'
-                aria-selected={activeTab === 'reposts'}
-                className={`profile-tab${activeTab === 'reposts' ? ' profile-tab--active' : ''}`}
-                onClick={() => setActiveTab('reposts')}
-              >
-                <Repeat2 size={16} />
-                <span>Reposts</span>
-              </button>
-              {isOwnRoute && (
+              {editSuccess && !isEditing && <Alert variant='success'>{editSuccess}</Alert>}
+              {followError && <Alert variant='error'>{followError}</Alert>}
+
+              {isOwnRoute && isEditing && (
+                <form className='profile-edit-form' onSubmit={handleSaveProfile}>
+                  <div className='profile-edit-form__header'>
+                    <h2 className='profile-edit-form__title'>Editar perfil</h2>
+                    <button
+                      type='button'
+                      className='profile-edit-form__close'
+                      onClick={closeEditForm}
+                      disabled={savingProfile}
+                      aria-label='Cerrar edición'
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
+                  <div className='profile-edit-form__avatar-row'>
+                    <div className='profile-edit-form__avatar-preview'>
+                      <Avatar
+                        name={editName || profile.nombre}
+                        avatarUrl={editPreviewUrl}
+                        size='lg'
+                      />
+                    </div>
+
+                    <div className='profile-edit-form__avatar-actions'>
+                      <label className='profile-edit-form__file-btn'>
+                        <Camera size={15} />
+                        <span>{selectedFile ? 'Cambiar foto' : 'Seleccionar foto'}</span>
+                        <input
+                          id='edit-profile-avatar'
+                          name='profile_avatar'
+                          type='file'
+                          accept='image/jpeg,image/png,image/webp'
+                          onChange={handleFileChange}
+                          disabled={savingProfile}
+                          hidden
+                        />
+                      </label>
+
+                      {canShowRemoveBtn && (
+                        <button
+                          type='button'
+                          className='profile-edit-form__remove-btn'
+                          onClick={handleMarkRemoveAvatar}
+                          disabled={savingProfile}
+                        >
+                          <Trash2 size={14} />
+                          <span>Quitar foto</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className='profile-edit-form__field'>
+                    <label className='profile-edit-form__label' htmlFor='edit-profile-name'>
+                      Nombre
+                    </label>
+                    <input
+                      id='edit-profile-name'
+                      name='profile_name'
+                      type='text'
+                      autoComplete='name'
+                      className='profile-edit-form__input'
+                      value={editName}
+                      onChange={(e) => {
+                        setEditName(e.target.value)
+                        if (editError) setEditError(null)
+                      }}
+                      minLength={2}
+                      maxLength={50}
+                      disabled={savingProfile}
+                      required
+                    />
+                  </div>
+
+                  <div className='profile-edit-form__field'>
+                    <div className='profile-edit-form__label-row'>
+                      <label className='profile-edit-form__label' htmlFor='edit-profile-bio'>
+                        Biografía
+                      </label>
+                      <span className='profile-edit-form__counter'>
+                        {editBio.length}/{MAX_BIO_LENGTH}
+                      </span>
+                    </div>
+                    <textarea
+                      id='edit-profile-bio'
+                      className='profile-edit-form__input profile-edit-form__textarea'
+                      value={editBio}
+                      onChange={(e) => {
+                        setEditBio(e.target.value.slice(0, MAX_BIO_LENGTH))
+                        if (editError) setEditError(null)
+                      }}
+                      placeholder='Contá un poco sobre vos...'
+                      maxLength={MAX_BIO_LENGTH}
+                      rows={3}
+                      disabled={savingProfile}
+                    />
+                  </div>
+
+                  <div className='profile-edit-form__field'>
+                    <label className='profile-edit-form__label' htmlFor='edit-profile-username'>
+                      Username
+                    </label>
+                    <div className='profile-edit-form__username-wrap'>
+                      <span className='profile-edit-form__at'>@</span>
+                      <input
+                        id='edit-profile-username'
+                        name='profile_username'
+                        type='text'
+                        autoComplete='username'
+                        className='profile-edit-form__input profile-edit-form__input--username'
+                        value={editUsername}
+                        onChange={(e) => {
+                          const value = e.target.value.toLowerCase()
+                          setEditUsername(value)
+                          if (editError) setEditError(null)
+                          const normalized = value.trim()
+                          const current = (profile?.username || '').toLowerCase()
+                          if (!normalized || normalized === current) {
+                            setUsernameStatus({ state: 'idle', message: '' })
+                          } else if (normalized.length < 3 || normalized.length > 30) {
+                            setUsernameStatus({ state: 'invalid', message: 'Debe tener entre 3 y 30 caracteres.' })
+                          } else if (!USERNAME_REGEX.test(normalized)) {
+                            setUsernameStatus({ state: 'invalid', message: 'Solo letras, números, puntos y guión bajo.' })
+                          } else {
+                            setUsernameStatus({ state: 'checking', message: 'Verificando disponibilidad...' })
+                          }
+                        }}
+                        minLength={3}
+                        maxLength={30}
+                        disabled={savingProfile || isUsernameLocked}
+                      />
+                    </div>
+                    {isUsernameLocked ? (
+                      <span className='profile-edit-form__hint'>
+                        Podés volver a cambiar tu username el{' '}
+                        {nextUsernameChangeDate.toLocaleDateString('es-AR', {
+                          day: '2-digit',
+                          month: 'long',
+                          year: 'numeric'
+                        })}
+                        .
+                      </span>
+                    ) : usernameStatus.message ? (
+                      <span className={`profile-edit-form__status profile-edit-form__status--${usernameStatus.state}`}>
+                        {usernameStatus.message}
+                      </span>
+                    ) : (
+                      <span className='profile-edit-form__hint'>
+                        Podés cambiarlo una vez cada 7 días.
+                      </span>
+                    )}
+                  </div>
+
+                  {editError && <Alert variant='error'>{editError}</Alert>}
+
+                  <div className='profile-edit-form__footer'>
+                    <button
+                      type='button'
+                      className='profile-edit-form__btn profile-edit-form__btn--ghost'
+                      onClick={closeEditForm}
+                      disabled={savingProfile}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type='submit'
+                      className='profile-edit-form__btn profile-edit-form__btn--primary'
+                      disabled={savingProfile}
+                    >
+                      {savingProfile ? 'Guardando...' : 'Guardar cambios'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className='profile-metrics' aria-label='Estadísticas del perfil'>
+                <button
+                  type='button'
+                  className={`profile-metric profile-metric--interactive${activeTab === 'posts' ? ' profile-metric--active' : ''}`}
+                  onClick={() => setActiveTab('posts')}
+                >
+                  <strong>{posts.length}</strong>
+                  <span>Publicaciones</span>
+                </button>
+                <span className='profile-metrics__divider' aria-hidden='true' />
+                <button
+                  type='button'
+                  className={`profile-metric profile-metric--interactive${activeTab === 'followers' ? ' profile-metric--active' : ''}`}
+                  onClick={() => setActiveTab('followers')}
+                >
+                  <strong>{followers.length}</strong>
+                  <span>Seguidores</span>
+                </button>
+                <span className='profile-metrics__divider' aria-hidden='true' />
+                <button
+                  type='button'
+                  className={`profile-metric profile-metric--interactive${activeTab === 'following' ? ' profile-metric--active' : ''}`}
+                  onClick={() => setActiveTab('following')}
+                >
+                  <strong>{following.length}</strong>
+                  <span>Siguiendo</span>
+                </button>
+              </div>
+
+              <nav className='profile-tabs' role='tablist' aria-label='Contenido del perfil'>
                 <button
                   type='button'
                   role='tab'
-                  aria-selected={activeTab === 'bookmarks'}
-                  className={`profile-tab${activeTab === 'bookmarks' ? ' profile-tab--active' : ''}`}
-                  onClick={() => setActiveTab('bookmarks')}
+                  aria-selected={activeTab === 'posts'}
+                  className={`profile-tab${activeTab === 'posts' ? ' profile-tab--active' : ''}`}
+                  onClick={() => setActiveTab('posts')}
                 >
-                  <Bookmark size={16} />
-                  <span>Guardados</span>
+                  <FileText size={16} />
+                  <span>Publicaciones</span>
                 </button>
-              )}
-            </nav>
+                <button
+                  type='button'
+                  role='tab'
+                  aria-selected={activeTab === 'reposts'}
+                  className={`profile-tab${activeTab === 'reposts' ? ' profile-tab--active' : ''}`}
+                  onClick={() => setActiveTab('reposts')}
+                >
+                  <Repeat2 size={16} />
+                  <span>Reposts</span>
+                </button>
+                {isOwnRoute && (
+                  <button
+                    type='button'
+                    role='tab'
+                    aria-selected={activeTab === 'bookmarks'}
+                    className={`profile-tab${activeTab === 'bookmarks' ? ' profile-tab--active' : ''}`}
+                    onClick={() => setActiveTab('bookmarks')}
+                  >
+                    <Bookmark size={16} />
+                    <span>Guardados</span>
+                  </button>
+                )}
+              </nav>
+            </div>
           </header>
 
           {activeTab === 'posts' && (
             loadingPosts ? (
-              <div className='loop-empty'>
-                <p className='loop-empty__text'>Cargando publicaciones...</p>
-              </div>
+              <ProfilePostsSkeleton />
             ) : posts.length === 0 ? (
-              <div className='loop-empty'>
-                <p className='loop-empty__text'>
+              <div className='profile-empty'>
+                <span className='profile-empty__icon' aria-hidden='true'>
+                  <FileText size={22} />
+                </span>
+                <h2 className='profile-empty__title'>Sin publicaciones</h2>
+                <p className='profile-empty__text'>
                   {isOwnRoute
-                    ? 'Todavia no realizaste ninguna publicacion.'
-                    : 'Este usuario todavia no realizo publicaciones.'}
+                    ? 'Todavía no realizaste ninguna publicación. Compartí tu primer momento en LOOP.'
+                    : 'Este usuario todavía no realizó publicaciones.'}
                 </p>
               </div>
             ) : (
-              <div className='loop-page'>
+              <div className='profile-posts-list'>
                 {posts.map((post, idx) => (
                   <PostCard
                     key={`post-${post._id}`}
@@ -1051,14 +1166,14 @@ export default function ProfileScreen() {
                 ))}
 
                 {hasMorePosts && (
-                  <div className='loop-empty'>
+                  <div className='profile-load-more'>
                     <button
                       type='button'
-                      className='post-card__action-pill'
+                      className='profile-load-more__btn'
                       onClick={handleLoadMorePosts}
                       disabled={loadingMorePosts}
                     >
-                      {loadingMorePosts ? 'Cargando...' : 'Cargar mas publicaciones'}
+                      {loadingMorePosts ? 'Cargando...' : 'Cargar más publicaciones'}
                     </button>
                   </div>
                 )}
@@ -1068,21 +1183,23 @@ export default function ProfileScreen() {
 
           {activeTab === 'reposts' && (
             loadingReposts ? (
-              <div className='loop-empty'>
-                <p className='loop-empty__text'>Cargando reposts...</p>
-              </div>
+              <ProfilePostsSkeleton />
             ) : repostsError ? (
               <Alert variant='error'>{repostsError}</Alert>
             ) : reposts.length === 0 ? (
-              <div className='loop-empty'>
-                <p className='loop-empty__text'>
+              <div className='profile-empty'>
+                <span className='profile-empty__icon' aria-hidden='true'>
+                  <Repeat2 size={22} />
+                </span>
+                <h2 className='profile-empty__title'>Sin reposts</h2>
+                <p className='profile-empty__text'>
                   {isOwnRoute
-                    ? 'Todavia no reposteaste ninguna publicacion.'
-                    : 'Este usuario todavia no reposteo publicaciones.'}
+                    ? 'Todavía no reposteaste ninguna publicación.'
+                    : 'Este usuario todavía no reposteó publicaciones.'}
                 </p>
               </div>
             ) : (
-              <div className='loop-page'>
+              <div className='profile-posts-list'>
                 {reposts.map((item, idx) => (
                   <PostCard
                     key={`repost-${item._id}`}
@@ -1105,22 +1222,21 @@ export default function ProfileScreen() {
 
           {isOwnRoute && activeTab === 'bookmarks' && (
             loadingBookmarks ? (
-              <div className='loop-empty'>
-                <p className='loop-empty__text'>Cargando publicaciones guardadas...</p>
-              </div>
+              <ProfilePostsSkeleton />
             ) : bookmarksError ? (
               <Alert variant='error'>{bookmarksError}</Alert>
             ) : bookmarks.length === 0 ? (
-              <div className='loop-empty'>
-                <span className='loop-empty__icon' aria-hidden='true'>
-                  <Bookmark size={20} />
+              <div className='profile-empty'>
+                <span className='profile-empty__icon' aria-hidden='true'>
+                  <Bookmark size={22} />
                 </span>
-                <p className='loop-empty__text'>
-                  Todavia no guardaste ninguna publicacion. Usa el icono de marcador para guardar tus favoritas.
+                <h2 className='profile-empty__title'>Sin guardados</h2>
+                <p className='profile-empty__text'>
+                  Todavía no guardaste ninguna publicación. Usá el ícono de marcador para guardar tus favoritas.
                 </p>
               </div>
             ) : (
-              <div className='loop-page'>
+              <div className='profile-posts-list'>
                 {bookmarks.map((item, idx) => (
                   <PostCard
                     key={`bookmark-${item._id}`}
@@ -1134,14 +1250,14 @@ export default function ProfileScreen() {
                 ))}
 
                 {hasMoreBookmarks && (
-                  <div className='loop-empty'>
+                  <div className='profile-load-more'>
                     <button
                       type='button'
-                      className='post-card__action-pill'
+                      className='profile-load-more__btn'
                       onClick={handleLoadMoreBookmarks}
                       disabled={loadingMoreBookmarks}
                     >
-                      {loadingMoreBookmarks ? 'Cargando...' : 'Cargar mas guardados'}
+                      {loadingMoreBookmarks ? 'Cargando...' : 'Cargar más guardados'}
                     </button>
                   </div>
                 )}
@@ -1150,47 +1266,91 @@ export default function ProfileScreen() {
           )}
 
           {activeTab === 'followers' && (
-            followers.length === 0 ? (
-              <div className='loop-empty'>
-                <span className='loop-empty__icon' aria-hidden='true'>
-                  <Users size={20} />
-                </span>
-                <p className='loop-empty__text'>Todavia no tiene seguidores.</p>
+            <div className='profile-connection-section'>
+              <div className='profile-connection-header'>
+                <h2 className='profile-connection-header__title'>
+                  Seguidores <span>({followers.length})</span>
+                </h2>
+                <button
+                  type='button'
+                  className='profile-connection-header__back'
+                  onClick={() => setActiveTab('posts')}
+                >
+                  Ver publicaciones
+                </button>
               </div>
-            ) : (
-              <ul className='profile-user-list'>
-                {followers.map((person) => (
-                  <li key={person._id} className='profile-user-item'>
-                    <Link to={getProfileLink(person._id)} className='profile-user-link'>
-                      <Avatar name={person.nombre} avatarUrl={person.avatar_url} size='sm' />
-                      <span className='profile-user-name'>{person.nombre}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )
+
+              {followers.length === 0 ? (
+                <div className='profile-empty'>
+                  <span className='profile-empty__icon' aria-hidden='true'>
+                    <Users size={22} />
+                  </span>
+                  <h2 className='profile-empty__title'>Sin seguidores</h2>
+                  <p className='profile-empty__text'>Todavía no tiene seguidores.</p>
+                </div>
+              ) : (
+                <ul className='profile-user-list'>
+                  {followers.map((person) => (
+                    <li key={person._id} className='profile-user-item'>
+                      <Link to={getProfileLink(person._id)} className='profile-user-link'>
+                        <Avatar name={person.nombre} avatarUrl={person.avatar_url} size='md' />
+                        <div className='profile-user-meta'>
+                          <span className='profile-user-name'>{person.nombre}</span>
+                          {person.username && (
+                            <span className='profile-user-handle'>@{person.username}</span>
+                          )}
+                        </div>
+                        <ChevronRight size={16} className='profile-user-chevron' aria-hidden='true' />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
 
           {activeTab === 'following' && (
-            following.length === 0 ? (
-              <div className='loop-empty'>
-                <span className='loop-empty__icon' aria-hidden='true'>
-                  <Users size={20} />
-                </span>
-                <p className='loop-empty__text'>Todavia no sigue a ningun usuario.</p>
+            <div className='profile-connection-section'>
+              <div className='profile-connection-header'>
+                <h2 className='profile-connection-header__title'>
+                  Siguiendo <span>({following.length})</span>
+                </h2>
+                <button
+                  type='button'
+                  className='profile-connection-header__back'
+                  onClick={() => setActiveTab('posts')}
+                >
+                  Ver publicaciones
+                </button>
               </div>
-            ) : (
-              <ul className='profile-user-list'>
-                {following.map((person) => (
-                  <li key={person._id} className='profile-user-item'>
-                    <Link to={getProfileLink(person._id)} className='profile-user-link'>
-                      <Avatar name={person.nombre} avatarUrl={person.avatar_url} size='sm' />
-                      <span className='profile-user-name'>{person.nombre}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )
+
+              {following.length === 0 ? (
+                <div className='profile-empty'>
+                  <span className='profile-empty__icon' aria-hidden='true'>
+                    <Users size={22} />
+                  </span>
+                  <h2 className='profile-empty__title'>Sin seguidos</h2>
+                  <p className='profile-empty__text'>Todavía no sigue a ningún usuario.</p>
+                </div>
+              ) : (
+                <ul className='profile-user-list'>
+                  {following.map((person) => (
+                    <li key={person._id} className='profile-user-item'>
+                      <Link to={getProfileLink(person._id)} className='profile-user-link'>
+                        <Avatar name={person.nombre} avatarUrl={person.avatar_url} size='md' />
+                        <div className='profile-user-meta'>
+                          <span className='profile-user-name'>{person.nombre}</span>
+                          {person.username && (
+                            <span className='profile-user-handle'>@{person.username}</span>
+                          )}
+                        </div>
+                        <ChevronRight size={16} className='profile-user-chevron' aria-hidden='true' />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </>
       )}

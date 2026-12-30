@@ -1,4 +1,5 @@
 import { useTheme } from '../../context/ThemeContext'
+import AppFooter from '../Layout/AppFooter'
 import './AuthLayout.css'
 
 export default function AuthLayout({ title, subtitle, footer, children }) {
@@ -20,6 +21,7 @@ export default function AuthLayout({ title, subtitle, footer, children }) {
         {children}
         {footer && <footer className='auth-content__footer'>{footer}</footer>}
       </div>
+      <AppFooter className='app-footer--auth' />
     </main>
   )
 }
