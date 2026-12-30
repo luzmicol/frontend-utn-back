@@ -11,7 +11,9 @@
 }
 
 :root[data-theme='light'] .app-layout {
-  background-image: none;
+  background-image:
+    radial-gradient(640px circle at 92% 88%, rgba(139, 104, 240, 0.16), transparent 58%),
+    radial-gradient(520px circle at 8% 82%, rgba(167, 139, 250, 0.12), transparent 55%);
 }
 
 @media (min-width: 1024px) {
@@ -19,11 +21,13 @@
     background-image:
       radial-gradient(760px circle at 10% 8%, rgba(139, 92, 246, 0.16), transparent 58%),
       radial-gradient(620px circle at 54% 16%, rgba(139, 92, 246, 0.11), transparent 60%),
-      radial-gradient(640px circle at 90% 82%, rgba(124, 58, 237, 0.12), transparent 60%);
+      radial-gradient(640px circle at 90% 82%, rgba(124, 58, 237, 0.14), transparent 60%);
   }
 
   :root[data-theme='light'] .app-layout {
-    background-image: none;
+    background-image:
+      radial-gradient(760px circle at 92% 90%, rgba(139, 104, 240, 0.18), transparent 58%),
+      radial-gradient(580px circle at 6% 86%, rgba(167, 139, 250, 0.14), transparent 55%);
   }
 }
 

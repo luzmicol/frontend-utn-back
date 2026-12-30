@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Compass, RefreshCw, Users } from 'lucide-react'
+import { Compass, Users } from 'lucide-react'
 import { getPosts } from '../../services/postService'
 import { fetchWithCache, getCachedData, invalidateCache, setCachedData } from '../../utils/memoryCache'
 import PostComposer from '../../Components/Post/PostComposer'
@@ -233,20 +233,7 @@ export default function FeedScreen() {
     <div className='feed-layout'>
       <section className='feed-layout__main'>
         <header className='feed-header'>
-          <div className='feed-header__titles'>
-            <h1 className='feed-header__title'>Inicio</h1>
-            <p className='feed-header__subtitle'>Lo último de tu red en LOOP</p>
-          </div>
-          <button
-            type='button'
-            className='feed-header__refresh'
-            onClick={() => window.dispatchEvent(new CustomEvent('loop:feed-refresh'))}
-            aria-label='Actualizar publicaciones'
-            title='Actualizar publicaciones'
-          >
-            <RefreshCw size={15} />
-            <span>Actualizar</span>
-          </button>
+          <h1 className='feed-header__title'>Inicio</h1>
         </header>
 
         <PostComposer

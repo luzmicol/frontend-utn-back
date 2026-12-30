@@ -512,37 +512,40 @@
   transform: none;
 }
 
-/* ---------- Estadísticas Minimalistas ---------- */
+/* ---------- Estadísticas Discretas e Integradas ---------- */
 .profile-metrics {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr auto 1fr;
+  display: flex;
   align-items: center;
-  padding: 8px 6px;
-  background: var(--crystal-surface-subtle);
-  border: 1px solid var(--crystal-border, var(--border));
-  border-radius: var(--crystal-radius-md, 16px);
-  box-shadow: var(--crystal-highlight, none);
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 2px 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .profile-metrics__divider {
-  width: 1px;
-  height: 26px;
-  background: var(--crystal-border, var(--border));
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  opacity: 0.45;
 }
 
 .profile-metric {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 6px 8px;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 2px 4px;
   border: none;
-  border-radius: 12px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 500;
+  font-size: 0.81rem;
+  font-weight: 400;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   min-width: 0;
@@ -556,25 +559,25 @@
 }
 
 .profile-metric strong {
-  font-size: 1.08rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text);
   line-height: 1.2;
 }
 
 .profile-metric--interactive {
   cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  transition: color 0.15s ease;
 }
 
 .profile-metric--interactive:hover {
-  background: var(--crystal-surface-hover);
+  background: transparent;
   color: var(--text);
 }
 
 .profile-metric--active {
-  background: var(--crystal-active-bg);
+  background: transparent;
   color: var(--primary-soft);
 }
 
