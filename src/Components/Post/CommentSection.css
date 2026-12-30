@@ -22,10 +22,10 @@
 }
 
 .comment-item {
-  background-color: var(--surface-elevated);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 12px;
+  background: var(--crystal-surface-subtle, var(--surface-elevated));
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: 14px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -94,23 +94,26 @@
 .comment-form__input {
   width: 100%;
   resize: vertical;
-  background-color: var(--surface-elevated);
+  background-color: var(--crystal-input-bg, var(--surface-elevated));
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 9px 12px;
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: 14px;
+  padding: 10px 13px;
   font-family: inherit;
   font-size: 0.88rem;
   line-height: 1.45;
   outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .comment-form__input::placeholder {
   color: var(--text-muted);
 }
 
-.comment-form__input:focus {
+.comment-form__input:focus,
+:root[data-theme='light'] .comment-form__input:focus {
   border-color: var(--primary);
+  background-color: var(--crystal-input-bg-focus, var(--surface));
   box-shadow: 0 0 0 3px var(--primary-halo);
 }
 
@@ -130,18 +133,21 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
-  border: none;
+  padding: 7px 16px;
+  border: 1px solid rgba(196, 181, 253, 0.28);
   border-radius: var(--radius-pill);
-  background-color: var(--primary);
-  color: var(--text);
+  background: var(--crystal-cta-bg, var(--primary));
+  color: var(--on-primary, #ffffff);
+  box-shadow: var(--crystal-cta-shadow, none);
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.16s ease, transform 0.14s ease;
 }
 
 .comment-form__submit:hover:not(:disabled) {
-  background-color: var(--primary-dark);
+  background: var(--crystal-cta-bg-hover, var(--primary-dark));
+  transform: translateY(-1px);
 }
 
 .comment-form__submit:disabled {

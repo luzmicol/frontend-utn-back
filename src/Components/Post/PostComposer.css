@@ -1,11 +1,11 @@
 .post-composer {
-  background: var(--glass-bg, var(--surface));
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  border: 1px solid var(--glass-border, var(--border));
-  border-radius: var(--radius-card);
-  box-shadow: var(--glass-highlight, none), var(--glass-shadow, none);
-  padding: 16px;
+  background: var(--crystal-surface, var(--glass-bg));
+  backdrop-filter: var(--crystal-blur, blur(22px) saturate(145%));
+  -webkit-backdrop-filter: var(--crystal-blur, blur(22px) saturate(145%));
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
+  box-shadow: var(--crystal-highlight, none), var(--crystal-shadow, none);
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -20,25 +20,27 @@
 .post-composer__textarea {
   width: 100%;
   resize: vertical;
-  min-height: 82px;
-  background-color: var(--glass-input-bg, var(--surface-elevated));
+  min-height: 84px;
+  background-color: var(--crystal-input-bg, var(--glass-input-bg));
   color: var(--text);
-  border: 1px solid var(--glass-border, transparent);
-  border-radius: var(--radius-input);
+  border: 1px solid var(--crystal-border, transparent);
+  border-radius: var(--crystal-radius-md, 16px);
   padding: 12px 14px;
   font-family: inherit;
   font-size: 0.95rem;
   line-height: 1.5;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .post-composer__textarea::placeholder {
   color: var(--text-muted);
 }
 
-.post-composer__textarea:focus {
+.post-composer__textarea:focus,
+:root[data-theme='light'] .post-composer__textarea:focus {
   border-color: var(--primary);
+  background-color: var(--crystal-input-bg-focus, var(--surface));
   box-shadow: 0 0 0 3px var(--primary-halo);
 }
 
@@ -63,31 +65,37 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 18px;
-  border: none;
+  padding: 9px 20px;
+  border: 1px solid rgba(196, 181, 253, 0.28);
   border-radius: var(--radius-pill);
-  background-color: var(--primary);
-  color: var(--on-primary);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px rgba(139, 92, 246, 0.28);
+  background: var(--crystal-cta-bg, var(--primary));
+  color: var(--on-primary, #ffffff);
+  box-shadow: var(--crystal-cta-shadow, none);
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.16s ease, opacity 0.15s ease, transform 0.14s ease, box-shadow 0.16s ease;
 }
 
 .post-composer__submit:hover:not(:disabled) {
-  background-color: var(--primary-dark);
+  background: var(--crystal-cta-bg-hover, var(--primary-dark));
+  transform: translateY(-1px);
+}
+
+.post-composer__submit:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
 }
 
 .post-composer__submit:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: not-allowed;
+  transform: none;
 }
 
 .post-composer__left-tools {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -98,18 +106,19 @@
   gap: 5px;
   min-width: 36px;
   height: 36px;
-  padding: 0 10px;
+  padding: 0 11px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background-color: var(--surface-elevated);
-  color: var(--text);
+  border: 1px solid var(--crystal-border, var(--border));
+  background: var(--crystal-surface-subtle, var(--surface-elevated));
+  color: var(--text-muted);
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
 }
 
 .post-composer__add-btn:hover {
   color: var(--primary-soft);
-  border-color: var(--primary);
+  border-color: var(--crystal-active-border, var(--primary));
+  background: var(--crystal-active-bg);
 }
 
 .post-composer__add-btn--disabled {

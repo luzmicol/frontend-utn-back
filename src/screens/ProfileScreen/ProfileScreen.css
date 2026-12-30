@@ -7,7 +7,7 @@
   gap: 18px;
 }
 
-/* ---------- Hero Card & Cover Banner ---------- */
+/* ---------- Hero Card (centrado en el Avatar, sin portada) ---------- */
 .profile-hero {
   position: relative;
   background: var(--crystal-surface, var(--glass-bg));
@@ -20,78 +20,28 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.profile-cover {
-  position: relative;
-  height: 154px;
-  overflow: hidden;
-  background:
-    radial-gradient(120% 130% at 14% 0%, rgba(139, 92, 246, 0.42) 0%, transparent 56%),
-    radial-gradient(95% 120% at 88% 92%, rgba(109, 40, 217, 0.34) 0%, transparent 60%),
-    radial-gradient(70% 80% at 54% 40%, rgba(167, 139, 250, 0.16) 0%, transparent 65%),
-    linear-gradient(135deg, #131120 0%, #1c1631 48%, #100e1b 100%);
-  border-bottom: 1px solid var(--crystal-border, var(--border));
-}
-
-.profile-cover__aurora {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(62% 85% at 24% 68%, rgba(167, 139, 250, 0.24) 0%, transparent 65%),
-    radial-gradient(68% 90% at 78% 28%, rgba(124, 58, 237, 0.26) 0%, transparent 68%);
-  pointer-events: none;
-}
-
-.profile-cover__sheen {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.08) 0%,
-    rgba(255, 255, 255, 0.015) 45%,
-    rgba(0, 0, 0, 0.24) 100%
-  );
-  pointer-events: none;
-}
-
-:root[data-theme='light'] .profile-cover {
-  background:
-    radial-gradient(110% 130% at 14% 6%, rgba(139, 104, 240, 0.26) 0%, transparent 58%),
-    radial-gradient(90% 110% at 88% 90%, rgba(167, 139, 250, 0.3) 0%, transparent 62%),
-    linear-gradient(135deg, #f3f1fd 0%, #e7e2fb 52%, #f5f4fc 100%);
-}
-
-:root[data-theme='light'] .profile-cover__aurora {
-  background:
-    radial-gradient(circle at 24% 65%, rgba(139, 104, 240, 0.24) 0%, transparent 46%),
-    radial-gradient(circle at 80% 34%, rgba(196, 181, 253, 0.36) 0%, transparent 50%);
-}
-
-:root[data-theme='light'] .profile-cover__sheen {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.52) 0%,
-    rgba(255, 255, 255, 0.14) 55%,
-    rgba(122, 86, 228, 0.06) 100%
-  );
-}
-
 .profile-hero__body {
-  padding: 0 24px 22px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-/* ---------- Avatar Protagonista + Acciones ---------- */
+/* ---------- Avatar Protagonista + Identidad + Acciones ---------- */
 .profile-hero__top-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   flex-wrap: wrap;
-  margin-top: -46px;
-  position: relative;
-  z-index: 2;
+}
+
+.profile-hero__lead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  flex: 1 1 260px;
 }
 
 .profile-hero__avatar-wrap {
@@ -100,20 +50,20 @@
   justify-content: center;
   padding: 4px;
   border-radius: 50%;
-  background: var(--crystal-ring-cutout, #161421);
-  border: 1px solid var(--crystal-border-strong, var(--border));
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+  background: var(--crystal-active-bg);
+  border: 1px solid var(--crystal-active-border);
+  box-shadow: var(--crystal-highlight, none), 0 10px 26px rgba(124, 58, 237, 0.18);
   flex-shrink: 0;
 }
 
 :root[data-theme='light'] .profile-hero__avatar-wrap {
-  box-shadow: 0 10px 24px rgba(39, 40, 56, 0.12);
+  box-shadow: var(--crystal-highlight, none), 0 8px 20px rgba(122, 86, 228, 0.14);
 }
 
 .profile-hero__avatar-wrap .loop-avatar--lg {
-  width: 88px;
-  height: 88px;
-  font-size: 1.7rem;
+  width: 78px;
+  height: 78px;
+  font-size: 1.55rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
@@ -123,7 +73,6 @@
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
-  padding-top: 52px;
 }
 
 /* ---------- Botones de Acción ---------- */
@@ -904,13 +853,9 @@
   animation: profileShimmer 1.5s infinite linear;
 }
 
-.profile-cover--skeleton {
-  opacity: 0.65;
-}
-
 .profile-skeleton--avatar {
-  width: 88px;
-  height: 88px;
+  width: 78px;
+  height: 78px;
   border-radius: 50%;
 }
 
@@ -1027,28 +972,20 @@
     border-radius: 18px;
   }
 
-  .profile-cover {
-    height: 124px;
-  }
-
   .profile-hero__body {
-    padding: 0 16px 18px;
+    padding: 18px 16px;
     gap: 14px;
   }
 
-  .profile-hero__top-row {
-    margin-top: -40px;
+  .profile-hero__lead {
+    gap: 14px;
   }
 
   .profile-hero__avatar-wrap .loop-avatar--lg,
   .profile-skeleton--avatar {
-    width: 76px;
-    height: 76px;
-    font-size: 1.45rem;
-  }
-
-  .profile-hero__actions {
-    padding-top: 44px;
+    width: 68px;
+    height: 68px;
+    font-size: 1.35rem;
   }
 
   .profile-hero__name {
@@ -1057,19 +994,19 @@
 }
 
 @media (max-width: 480px) {
-  .profile-cover {
-    height: 110px;
-  }
-
   .profile-hero__top-row {
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
   }
 
+  .profile-hero__lead {
+    width: 100%;
+    flex: none;
+  }
+
   .profile-hero__actions {
     width: 100%;
-    padding-top: 0;
     justify-content: flex-start;
   }
 

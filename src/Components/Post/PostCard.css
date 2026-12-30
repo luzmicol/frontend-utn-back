@@ -1,27 +1,19 @@
 .post-card {
-  background: var(--glass-bg, var(--surface));
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid var(--glass-border, var(--border));
-  border-radius: var(--radius-card);
-  box-shadow: var(--glass-highlight, none), var(--glass-shadow, none);
-  padding: 18px 18px 14px;
+  background: var(--crystal-surface, var(--glass-bg));
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
+  box-shadow: var(--crystal-highlight, none), var(--crystal-shadow-soft, none);
+  padding: 20px 20px 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .post-card {
-    background: var(--glass-bg-fallback, var(--surface));
-  }
-}
-
 @media (max-width: 767px) {
   .post-card {
-    padding: 14px 14px 12px;
-    border-radius: 14px;
+    padding: 15px 15px 12px;
+    border-radius: 18px;
   }
 }
 
@@ -108,15 +100,15 @@
   top: calc(100% + 6px);
   right: 0;
   z-index: 30;
-  min-width: 184px;
+  min-width: 190px;
   max-width: calc(100vw - 32px);
-  padding: 5px;
-  background: var(--glass-bg-elevated, #1c1c1e);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid var(--glass-border, var(--border));
-  border-radius: 12px;
-  box-shadow: var(--glass-highlight, none), 0 14px 34px rgba(0, 0, 0, 0.48);
+  padding: 6px;
+  background: var(--crystal-surface-strong, var(--glass-bg-elevated));
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  border-radius: 15px;
+  box-shadow: var(--crystal-highlight, none), 0 18px 42px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -316,12 +308,13 @@
 }
 
 .post-card__btn--primary {
-  background-color: var(--primary);
-  color: var(--text);
+  background: var(--crystal-cta-bg, var(--primary));
+  color: var(--on-primary, #ffffff);
+  box-shadow: var(--crystal-cta-shadow, none);
 }
 
 .post-card__btn--primary:hover:not(:disabled) {
-  background-color: var(--primary-dark);
+  background: var(--crystal-cta-bg-hover, var(--primary-dark));
 }
 
 .post-card__btn--danger {

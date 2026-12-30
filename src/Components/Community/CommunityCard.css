@@ -1,11 +1,17 @@
 .community-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  padding: 16px;
+  background: var(--crystal-surface, var(--surface));
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
+  box-shadow: var(--crystal-highlight, none), var(--crystal-shadow-soft, none);
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.community-card:hover {
+  border-color: var(--crystal-border-strong, var(--border));
 }
 
 .community-card__top {
@@ -105,12 +111,13 @@
 }
 
 .community-card__btn--primary {
-  background-color: var(--primary);
-  color: var(--text);
+  background: var(--crystal-cta-bg, var(--primary));
+  color: var(--on-primary, #ffffff);
+  box-shadow: var(--crystal-cta-shadow, none);
 }
 
 .community-card__btn--primary:hover:not(:disabled) {
-  background-color: var(--primary-dark);
+  background: var(--crystal-cta-bg-hover, var(--primary-dark));
 }
 
 .community-card__btn--danger {

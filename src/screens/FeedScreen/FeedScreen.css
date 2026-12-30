@@ -33,27 +33,31 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 16px;
+  padding: 9px 18px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background-color: var(--surface-elevated);
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  background: var(--crystal-surface-subtle, var(--surface-elevated));
   color: var(--text);
   font-size: 0.86rem;
   font-weight: 600;
   text-decoration: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.14s ease;
 }
 
 .feed-empty__btn:hover {
-  border-color: var(--primary);
+  border-color: var(--crystal-active-border, var(--primary));
+  color: var(--primary-soft);
+  transform: translateY(-1px);
 }
 
 .feed-empty__btn--primary {
-  background-color: var(--primary);
-  border-color: var(--primary);
+  background: var(--crystal-cta-bg, var(--primary));
+  border-color: rgba(196, 181, 253, 0.28);
   color: var(--on-primary, #ffffff);
+  box-shadow: var(--crystal-cta-shadow, none);
 }
 
 .feed-empty__btn--primary:hover {
-  opacity: 0.92;
+  background: var(--crystal-cta-bg-hover, var(--primary-dark));
+  color: var(--on-primary, #ffffff);
 }

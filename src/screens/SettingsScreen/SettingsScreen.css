@@ -24,10 +24,13 @@
 }
 
 .settings-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  padding: 20px;
+  background: var(--crystal-surface, var(--surface));
+  backdrop-filter: var(--crystal-blur, blur(22px) saturate(145%));
+  -webkit-backdrop-filter: var(--crystal-blur, blur(22px) saturate(145%));
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
+  box-shadow: var(--crystal-highlight, none), var(--crystal-shadow-soft, none);
+  padding: 22px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -64,17 +67,18 @@
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background-color: var(--surface-elevated);
+  border-radius: 16px;
+  border: 1px solid var(--crystal-border, var(--border));
+  background: var(--crystal-surface-subtle, var(--surface-elevated));
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
 
 .theme-option:hover {
-  border-color: var(--primary);
+  border-color: var(--crystal-active-border, var(--primary));
+  background: var(--crystal-surface-hover);
 }
 
 .theme-option:focus-visible {
@@ -83,8 +87,9 @@
 }
 
 .theme-option--selected {
-  border-color: var(--primary);
-  background-color: var(--primary-halo);
+  border-color: var(--crystal-active-border, var(--primary));
+  background: var(--crystal-active-bg, var(--primary-halo));
+  box-shadow: var(--crystal-highlight, none);
 }
 
 .theme-option__icon {

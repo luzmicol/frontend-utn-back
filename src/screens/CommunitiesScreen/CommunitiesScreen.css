@@ -10,18 +10,21 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 16px;
-  border: none;
+  padding: 10px 18px;
+  border: 1px solid rgba(196, 181, 253, 0.28);
   border-radius: var(--radius-pill);
-  background-color: var(--primary);
-  color: var(--text);
+  background: var(--crystal-cta-bg, var(--primary));
+  color: var(--on-primary, #ffffff);
+  box-shadow: var(--crystal-cta-shadow, none);
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.16s ease, transform 0.14s ease;
 }
 
 .communities-header__create:hover {
-  background-color: var(--primary-dark);
+  background: var(--crystal-cta-bg-hover, var(--primary-dark));
+  transform: translateY(-1px);
 }
 
 .communities-controls {
@@ -32,31 +35,31 @@
 
 .communities-tabs {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .communities-tab {
-  padding: 8px 14px;
+  padding: 8px 15px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background-color: var(--surface);
+  border: 1px solid var(--crystal-border, var(--border));
+  background: var(--crystal-surface-subtle, var(--surface));
   color: var(--text-muted);
   font-size: 0.85rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .communities-tab:hover {
   color: var(--text);
-  background-color: var(--surface-elevated);
+  background: var(--crystal-surface-hover);
 }
 
 .communities-tab--active {
-  background-color: var(--primary-halo);
-  border-color: var(--primary);
+  background: var(--crystal-active-bg);
+  border-color: var(--crystal-active-border);
   color: var(--primary-soft);
-  font-weight: 600;
 }
 
 .communities-search {
@@ -67,21 +70,22 @@
 
 .communities-search__icon {
   position: absolute;
-  left: 12px;
+  left: 14px;
   color: var(--text-muted);
   pointer-events: none;
 }
 
 .communities-search__input {
   width: 100%;
-  background-color: var(--surface);
+  background-color: var(--crystal-input-bg, var(--surface));
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  padding: 10px 12px 10px 36px;
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: var(--radius-pill);
+  padding: 10px 14px 10px 40px;
   font-family: inherit;
   font-size: 0.9rem;
   outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .communities-search__input::placeholder {
@@ -90,5 +94,6 @@
 
 .communities-search__input:focus {
   border-color: var(--primary);
+  background-color: var(--crystal-input-bg-focus, var(--surface));
   box-shadow: 0 0 0 3px var(--primary-halo);
 }

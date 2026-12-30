@@ -65,21 +65,22 @@ function formatRepostDate(dateString) {
 function ProfileHeroSkeleton() {
   return (
     <div className='profile-hero profile-hero--skeleton' aria-busy='true' aria-label='Cargando perfil'>
-      <div className='profile-cover profile-cover--skeleton' />
       <div className='profile-hero__body'>
         <div className='profile-hero__top-row'>
-          <div className='profile-hero__avatar-wrap'>
-            <span className='profile-skeleton profile-skeleton--avatar' />
+          <div className='profile-hero__lead'>
+            <div className='profile-hero__avatar-wrap'>
+              <span className='profile-skeleton profile-skeleton--avatar' />
+            </div>
+            <div className='profile-hero__identity'>
+              <span className='profile-skeleton profile-skeleton--title' />
+              <span className='profile-skeleton profile-skeleton--sub' />
+            </div>
           </div>
           <div className='profile-hero__actions'>
             <span className='profile-skeleton profile-skeleton--pill' />
           </div>
         </div>
-        <div className='profile-hero__identity'>
-          <span className='profile-skeleton profile-skeleton--title' />
-          <span className='profile-skeleton profile-skeleton--sub' />
-          <span className='profile-skeleton profile-skeleton--bio' />
-        </div>
+        <span className='profile-skeleton profile-skeleton--bio' />
         <div className='profile-skeleton profile-skeleton--stats' />
       </div>
     </div>
@@ -784,19 +785,43 @@ export default function ProfileScreen() {
       {!loadingProfile && !error && profile && (
         <>
           <header className='profile-hero'>
-            <div className='profile-cover' aria-hidden='true'>
-              <div className='profile-cover__aurora' />
-              <div className='profile-cover__sheen' />
-            </div>
-
             <div className='profile-hero__body'>
               <div className='profile-hero__top-row'>
-                <div className='profile-hero__avatar-wrap'>
-                  <Avatar
-                    name={profile.nombre}
-                    avatarUrl={profile.avatar_url}
-                    size='lg'
-                  />
+                <div className='profile-hero__lead'>
+                  <div className='profile-hero__avatar-wrap'>
+                    <Avatar
+                      name={profile.nombre}
+                      avatarUrl={profile.avatar_url}
+                      size='lg'
+                    />
+                  </div>
+
+                  <div className='profile-hero__identity'>
+                    <div className='profile-hero__name-row'>
+                      <h1 className='profile-hero__name'>{profile.nombre}</h1>
+                      {!isOwnRoute && followsMe && !isFollowing && (
+                        <span className='profile-relation-badge'>Te sigue</span>
+                      )}
+                      {!isOwnRoute && followsMe && isFollowing && (
+                        <span className='profile-relation-badge profile-relation-badge--mutual'>
+                          Amigos mutuos
+                        </span>
+                      )}
+                    </div>
+
+                    {profile.username && (
+                      <span className='profile-hero__username'>@{profile.username}</span>
+                    )}
+
+                    {profile.fecha_creacion && (
+                      <div className='profile-hero__meta'>
+                        <span className='profile-hero__date'>
+                          <Calendar size={13} />
+                          <span>Se unió en {formatJoinDate(profile.fecha_creacion)}</span>
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className='profile-hero__actions'>
@@ -861,36 +886,9 @@ export default function ProfileScreen() {
                 </div>
               </div>
 
-              <div className='profile-hero__identity'>
-                <div className='profile-hero__name-row'>
-                  <h1 className='profile-hero__name'>{profile.nombre}</h1>
-                  {!isOwnRoute && followsMe && !isFollowing && (
-                    <span className='profile-relation-badge'>Te sigue</span>
-                  )}
-                  {!isOwnRoute && followsMe && isFollowing && (
-                    <span className='profile-relation-badge profile-relation-badge--mutual'>
-                      Amigos mutuos
-                    </span>
-                  )}
-                </div>
-
-                {profile.username && (
-                  <span className='profile-hero__username'>@{profile.username}</span>
-                )}
-
-                {profile.bio && (
-                  <p className='profile-hero__bio'>{profile.bio}</p>
-                )}
-
-                {profile.fecha_creacion && (
-                  <div className='profile-hero__meta'>
-                    <span className='profile-hero__date'>
-                      <Calendar size={13} />
-                      <span>Se unió en {formatJoinDate(profile.fecha_creacion)}</span>
-                    </span>
-                  </div>
-                )}
-              </div>
+              {profile.bio && (
+                <p className='profile-hero__bio'>{profile.bio}</p>
+              )}
 
               {editSuccess && !isEditing && <Alert variant='success'>{editSuccess}</Alert>}
               {followError && <Alert variant='error'>{followError}</Alert>}

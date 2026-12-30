@@ -14,10 +14,13 @@
 }
 
 .community-hero {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  padding: 20px;
+  background: var(--crystal-surface, var(--surface));
+  backdrop-filter: var(--crystal-blur, blur(22px) saturate(145%));
+  -webkit-backdrop-filter: var(--crystal-blur, blur(22px) saturate(145%));
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
+  box-shadow: var(--crystal-highlight, none), var(--crystal-shadow, none);
+  padding: 22px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -125,9 +128,9 @@
 }
 
 .community-member-item {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background: var(--crystal-surface, var(--surface));
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: 14px;
   padding: 12px 14px;
   display: flex;
   align-items: center;
@@ -170,7 +173,9 @@
 .community-delete-modal__backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.72);
+  background-color: rgba(6, 5, 12, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -181,9 +186,12 @@
 .community-delete-modal {
   width: 100%;
   max-width: 420px;
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  background: var(--crystal-surface-strong, var(--surface));
+  backdrop-filter: var(--crystal-blur, blur(24px));
+  -webkit-backdrop-filter: var(--crystal-blur, blur(24px));
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
+  box-shadow: var(--crystal-highlight, none), 0 24px 60px rgba(0, 0, 0, 0.44);
   padding: 24px;
   display: flex;
   flex-direction: column;
