@@ -24,6 +24,23 @@ function getIsDesktopViewport() {
   return window.matchMedia(DESKTOP_MEDIA_QUERY).matches
 }
 
+function SuggestionsSkeleton() {
+  return (
+    <div className='feed-suggestions__skeletons' aria-busy='true' aria-label='Cargando sugerencias'>
+      {[0, 1, 2].map((idx) => (
+        <div key={idx} className='feed-suggestions__skeleton-row'>
+          <span className='feed-suggestions__skeleton feed-suggestions__skeleton--avatar' />
+          <div className='feed-suggestions__skeleton-lines'>
+            <span className='feed-suggestions__skeleton feed-suggestions__skeleton--name' />
+            <span className='feed-suggestions__skeleton feed-suggestions__skeleton--sub' />
+          </div>
+          <span className='feed-suggestions__skeleton feed-suggestions__skeleton--btn' />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function FeedSuggestionsSidebar() {
   const { user: currentUser } = useAuth()
   const currentUserId = currentUser?._id || null
@@ -189,7 +206,7 @@ export default function FeedSuggestionsSidebar() {
         </header>
 
         {loading ? (
-          <p className='feed-suggestions__empty'>Cargando sugerencias...</p>
+          <SuggestionsSkeleton />
         ) : suggestedUsers.length === 0 ? (
           <p className='feed-suggestions__empty'>No hay nuevas sugerencias por ahora.</p>
         ) : (
@@ -237,7 +254,7 @@ export default function FeedSuggestionsSidebar() {
         </header>
 
         {loading ? (
-          <p className='feed-suggestions__empty'>Cargando comunidades...</p>
+          <SuggestionsSkeleton />
         ) : suggestedCommunities.length === 0 ? (
           <p className='feed-suggestions__empty'>Ya conoces todas las comunidades.</p>
         ) : (

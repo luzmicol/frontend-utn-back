@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Compass, Users } from 'lucide-react'
+import { Compass, RefreshCw, Users } from 'lucide-react'
 import { getPosts } from '../../services/postService'
 import { fetchWithCache, getCachedData, invalidateCache, setCachedData } from '../../utils/memoryCache'
 import PostComposer from '../../Components/Post/PostComposer'
@@ -10,6 +10,27 @@ import Alert from '../../Components/Alert/Alert'
 import './FeedScreen.css'
 
 const PAGE_LIMIT = 20
+
+function FeedSkeleton() {
+  return (
+    <div className='feed-stream' aria-busy='true' aria-label='Cargando publicaciones'>
+      {[0, 1, 2].map((item) => (
+        <div key={item} className='feed-skeleton-card'>
+          <div className='feed-skeleton-card__head'>
+            <span className='feed-skeleton feed-skeleton--avatar' />
+            <div className='feed-skeleton-card__meta'>
+              <span className='feed-skeleton feed-skeleton--name' />
+              <span className='feed-skeleton feed-skeleton--date' />
+            </div>
+          </div>
+          <span className='feed-skeleton feed-skeleton--line-full' />
+          <span className='feed-skeleton feed-skeleton--line-md' />
+          {item === 0 && <span className='feed-skeleton feed-skeleton--media' />}
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function mergePostsUnique(existing, incoming) {
   const seen = new Set(existing.map((p) => p._id))
@@ -210,86 +231,95 @@ export default function FeedScreen() {
 
   return (
     <div className='feed-layout'>
-      <section className='loop-page feed-layout__main'>
-        <header className='loop-page__header'>
-          <h1 className='loop-page__title'>Feed</h1>
-          <p className='loop-page__subtitle'>Publicaciones recientes de LOOP</p>
+      <section className='feed-layout__main'>
+        <header className='feed-header'>
+          <div className='feed-header__titles'>
+            <h1 className='feed-header__title'>Inicio</h1>
+            <p className='feed-header__subtitle'>Lo último de tu red en LOOP</p>
+          </div>
+          <button
+            type='button'
+            className='feed-header__refresh'
+            onClick={() => window.dispatchEvent(new CustomEvent('loop:feed-refresh'))}
+            aria-label='Actualizar publicaciones'
+            title='Actualizar publicaciones'
+          >
+            <RefreshCw size={15} />
+            <span>Actualizar</span>
+          </button>
         </header>
 
-      <PostComposer
-        onPostCreated={handlePostCreated}
-        autoFocusTrigger={location.state?.focusComposer}
-      />
+        <PostComposer
+          onPostCreated={handlePostCreated}
+          autoFocusTrigger={location.state?.focusComposer}
+          placeholder='¿Qué está pasando en LOOP?'
+        />
 
-      {loading && (
-        <div className='loop-empty'>
-          <p className='loop-empty__text'>Cargando publicaciones...</p>
-        </div>
-      )}
+        {loading && <FeedSkeleton />}
 
-      {!loading && error && <Alert variant='error'>{error}</Alert>}
+        {!loading && error && <Alert variant='error'>{error}</Alert>}
 
-      {!loading && !error && feedActionError && (
-        <Alert variant='error'>{feedActionError}</Alert>
-      )}
+        {!loading && !error && feedActionError && (
+          <Alert variant='error'>{feedActionError}</Alert>
+        )}
 
-      {!loading && !error && posts.length === 0 && (
-        <div className='loop-empty feed-empty'>
-          <span className='loop-empty__icon' aria-hidden='true'>
-            <Compass size={22} />
-          </span>
-          <h2 className='loop-empty__title'>Tu Feed todavía está vacío</h2>
-          <p className='loop-empty__text'>
-            Acá vas a ver las publicaciones de las personas que seguís y las comunidades de las que formás parte. Empezá descubriendo perfiles y comunidades en LOOP.
-          </p>
-          <div className='feed-empty__actions'>
-            <Link to='/explore' className='feed-empty__btn feed-empty__btn--primary'>
-              <Compass size={16} aria-hidden='true' />
-              <span>Ir a Explorar</span>
-            </Link>
-            <Link to='/communities' className='feed-empty__btn'>
-              <Users size={16} aria-hidden='true' />
-              <span>Descubrir comunidades</span>
-            </Link>
+        {!loading && !error && posts.length === 0 && (
+          <div className='feed-empty'>
+            <span className='feed-empty__icon' aria-hidden='true'>
+              <Compass size={24} />
+            </span>
+            <h2 className='feed-empty__title'>Tu Feed todavía está vacío</h2>
+            <p className='feed-empty__text'>
+              Acá vas a ver las publicaciones de las personas que seguís y las comunidades de las que formás parte. Empezá descubriendo perfiles y comunidades en LOOP.
+            </p>
+            <div className='feed-empty__actions'>
+              <Link to='/explore' className='feed-empty__btn feed-empty__btn--primary'>
+                <Compass size={16} aria-hidden='true' />
+                <span>Ir a Explorar</span>
+              </Link>
+              <Link to='/communities' className='feed-empty__btn'>
+                <Users size={16} aria-hidden='true' />
+                <span>Descubrir comunidades</span>
+              </Link>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {!loading && !error && posts.length > 0 && (
-        <div className='loop-page'>
-          {posts.map((post, idx) => (
-            <div
-              key={post._id}
-              id={`post-${post._id}`}
-              className={
-                highlightedPostId === post._id ? 'feed-post-highlight' : undefined
-              }
-            >
-              <PostCard
-                post={post}
-                viewerPosts={posts}
-                viewerIndex={idx}
-                priority={priorityPostIds.has(post._id)}
-                onPostUpdated={handlePostUpdated}
-                onPostDeleted={handlePostDeleted}
-              />
-            </div>
-          ))}
-
-          {hasMore && (
-            <div className='loop-empty'>
-              <button
-                type='button'
-                className='post-card__action-pill'
-                onClick={handleLoadMore}
-                disabled={loadingMore}
+        {!loading && !error && posts.length > 0 && (
+          <div className='feed-stream'>
+            {posts.map((post, idx) => (
+              <div
+                key={post._id}
+                id={`post-${post._id}`}
+                className={
+                  highlightedPostId === post._id ? 'feed-post-highlight' : undefined
+                }
               >
-                {loadingMore ? 'Cargando...' : 'Cargar más publicaciones'}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+                <PostCard
+                  post={post}
+                  viewerPosts={posts}
+                  viewerIndex={idx}
+                  priority={priorityPostIds.has(post._id)}
+                  onPostUpdated={handlePostUpdated}
+                  onPostDeleted={handlePostDeleted}
+                />
+              </div>
+            ))}
+
+            {hasMore && (
+              <div className='feed-load-more'>
+                <button
+                  type='button'
+                  className='feed-load-more__btn'
+                  onClick={handleLoadMore}
+                  disabled={loadingMore}
+                >
+                  {loadingMore ? 'Cargando...' : 'Cargar más publicaciones'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       <FeedSuggestionsSidebar />

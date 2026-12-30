@@ -27,8 +27,15 @@
 .post-card__author-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
+}
+
+.post-card__avatar-link {
+  display: inline-flex;
+  border-radius: 50%;
+  flex-shrink: 0;
+  text-decoration: none;
 }
 
 .post-card__meta {
@@ -39,8 +46,13 @@
 }
 
 .post-card__author {
-  font-size: 0.95rem;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.012em;
   color: var(--text);
   overflow-wrap: anywhere;
 }
@@ -49,7 +61,7 @@
   text-decoration: none;
 }
 
-.post-card__author-link:hover {
+.post-card__author-link:hover .post-card__author-name {
   color: var(--primary-soft);
 }
 
@@ -60,8 +72,14 @@
 }
 
 .post-card__date {
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   color: var(--text-muted);
+  text-decoration: none;
+  width: fit-content;
+}
+
+.post-card__date:hover {
+  color: var(--primary-soft);
 }
 
 .post-card__menu-wrap {
@@ -193,9 +211,9 @@
 
 .post-card__content {
   margin: 0;
-  font-size: 0.96rem;
-  line-height: 1.58;
-  letter-spacing: -0.005em;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  letter-spacing: -0.008em;
   color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -384,15 +402,20 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--text-muted);
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--crystal-active-bg);
+  border: 1px solid var(--crystal-active-border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--primary-soft);
 }
 
 .post-card__image-wrap {
-  border-radius: 14px;
+  border-radius: 16px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--crystal-border, var(--border));
   background-color: var(--bg);
 }
 

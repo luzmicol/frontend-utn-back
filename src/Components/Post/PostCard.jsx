@@ -370,26 +370,40 @@ export default function PostCard({
 
       <header className='post-card__header'>
         <div className='post-card__author-row'>
-          <Avatar
-            name={post.fk_id_usuario?.nombre || 'Usuario'}
-            avatarUrl={post.fk_id_usuario?.avatar_url}
-            size='sm'
-          />
+          {post.fk_id_usuario?._id ? (
+            <Link
+              to={isAuthor ? '/profile' : `/users/${post.fk_id_usuario._id}`}
+              className='post-card__avatar-link'
+              aria-label={`Ver perfil de ${post.fk_id_usuario.nombre || 'Usuario'}`}
+            >
+              <Avatar
+                name={post.fk_id_usuario?.nombre || 'Usuario'}
+                avatarUrl={post.fk_id_usuario?.avatar_url}
+                size='md'
+              />
+            </Link>
+          ) : (
+            <Avatar
+              name={post.fk_id_usuario?.nombre || 'Usuario'}
+              avatarUrl={post.fk_id_usuario?.avatar_url}
+              size='md'
+            />
+          )}
           <div className='post-card__meta'>
             {post.fk_id_usuario?._id ? (
               <Link
                 to={isAuthor ? '/profile' : `/users/${post.fk_id_usuario._id}`}
                 className='post-card__author post-card__author-link'
               >
-                {post.fk_id_usuario.nombre || 'Usuario'}
+                <span className='post-card__author-name'>{post.fk_id_usuario.nombre || 'Usuario'}</span>
                 {post.fk_id_usuario.username && (
-                  <span className='post-card__username'> @{post.fk_id_usuario.username}</span>
+                  <span className='post-card__username'>@{post.fk_id_usuario.username}</span>
                 )}
               </Link>
             ) : (
               <span className='post-card__author'>Usuario</span>
             )}
-            <Link to={`/posts/${post._id}`} className='post-card__date' style={{ textDecoration: 'none' }}>
+            <Link to={`/posts/${post._id}`} className='post-card__date'>
               <time dateTime={post.fecha_creacion}>
                 {formatDate(post.fecha_creacion)}
               </time>

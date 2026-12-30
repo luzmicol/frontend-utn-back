@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Plus, Send, X } from 'lucide-react'
+import { ImagePlus, Send, X } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import { createPost, uploadPostImage } from '../../services/postService'
 import {
   ALLOWED_VIDEO_MIME_TYPES,
@@ -13,6 +14,7 @@ import {
 } from '../../services/mediaService'
 import { preparePostImageFile } from '../../utils/imageOptimizer'
 import { cropCoverImageToAspect, trimVideoInBrowser } from '../../utils/videoTrimmer'
+import Avatar from '../UI/Avatar'
 import Alert from '../Alert/Alert'
 import MentionTextarea from '../UI/MentionTextarea'
 import EmojiPicker from '../UI/EmojiPicker'
@@ -44,6 +46,7 @@ export default function PostComposer({
   const mediaInputRef = useRef(null)
   const videoAbortRef = useRef(null)
   const activeVideoUploadIdRef = useRef(null)
+  const { user: currentUser } = useAuth()
   const fieldId = useId()
 
   const [contenido, setContenido] = useState('')
@@ -399,7 +402,7 @@ export default function PostComposer({
   return (
     <form
       ref={formRef}
-      className='post-composer'
+      className={`post-composer${isWriting ? ' post-composer--focused' : ''}`}
       onSubmit={handleSubmit}
       onBlur={(e) => {
         if (formRef.current && !formRef.current.contains(e.relatedTarget) && !contenido) {
@@ -407,25 +410,35 @@ export default function PostComposer({
         }
       }}
     >
-      <div
-        className='post-composer__input-wrap'
-        onFocus={() => setIsWriting(true)}
-      >
-        <MentionTextarea
-          id={`${fieldId}-content`}
-          name='post_content'
-          textareaRef={textareaRef}
-          className='post-composer__textarea'
-          placeholder={placeholder}
-          value={contenido}
-          onChange={(nextVal) => {
-            setContenido(nextVal)
-            if (error) setError(null)
-          }}
-          maxLength={MAX_LENGTH}
-          rows={3}
-          disabled={loading}
-        />
+      <div className='post-composer__top'>
+        <div className='post-composer__avatar'>
+          <Avatar
+            name={currentUser?.nombre || 'Usuario'}
+            avatarUrl={currentUser?.avatar_url}
+            size='md'
+          />
+        </div>
+
+        <div
+          className='post-composer__input-wrap'
+          onFocus={() => setIsWriting(true)}
+        >
+          <MentionTextarea
+            id={`${fieldId}-content`}
+            name='post_content'
+            textareaRef={textareaRef}
+            className='post-composer__textarea'
+            placeholder={placeholder}
+            value={contenido}
+            onChange={(nextVal) => {
+              setContenido(nextVal)
+              if (error) setError(null)
+            }}
+            maxLength={MAX_LENGTH}
+            rows={2}
+            disabled={loading}
+          />
+        </div>
       </div>
 
       {selectedImages.length > 0 && (
@@ -470,10 +483,11 @@ export default function PostComposer({
         <div className='post-composer__left-tools'>
           <label
             className={`post-composer__add-btn${addMediaDisabled ? ' post-composer__add-btn--disabled' : ''}`}
-            title='Agregar foto o video'
-            aria-label='Agregar foto o video'
+            title='Agregar foto, GIF o video'
+            aria-label='Agregar foto, GIF o video'
           >
-            <Plus size={18} strokeWidth={2.2} />
+            <ImagePlus size={17} strokeWidth={2} />
+            <span className='post-composer__add-label'>Foto / Video</span>
             {selectedImages.length > 0 && (
               <span className='post-composer__add-badge'>{selectedImages.length}/{MAX_IMAGES}</span>
             )}
@@ -490,19 +504,17 @@ export default function PostComposer({
             />
           </label>
 
-          {showEmojiTool && (
-            <EmojiPicker
-              placement='bottom'
-              align='left'
-              disabled={loading}
-              onSelect={(emoji) => {
-                insertEmojiAtCursor(textareaRef, contenido, emoji, MAX_LENGTH, (nextVal) => {
-                  setContenido(nextVal)
-                  if (error) setError(null)
-                })
-              }}
-            />
-          )}
+          <EmojiPicker
+            placement='bottom'
+            align='left'
+            disabled={loading}
+            onSelect={(emoji) => {
+              insertEmojiAtCursor(textareaRef, contenido, emoji, MAX_LENGTH, (nextVal) => {
+                setContenido(nextVal)
+                if (error) setError(null)
+              })
+            }}
+          />
 
           {showEmojiTool && (
             <span className={`post-composer__counter${remaining < 100 ? ' post-composer__counter--warn' : ''}`}>
@@ -516,7 +528,7 @@ export default function PostComposer({
           className='post-composer__submit'
           disabled={loading || !canSubmit}
         >
-          <Send size={16} strokeWidth={2} />
+          <Send size={15} strokeWidth={2} />
           <span>{loading ? (uploadProgress || 'Publicando...') : 'Publicar'}</span>
         </button>
       </div>

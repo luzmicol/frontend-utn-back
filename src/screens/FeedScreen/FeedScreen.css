@@ -1,24 +1,178 @@
+/* ==========================================================================
+   LOOP — Feed (Crystal UI / Composición Editorial)
+   Estilos acotados a .feed-*
+   ========================================================================== */
+
 .feed-layout {
   display: block;
 }
 
 .feed-layout__main {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 @media (min-width: 1200px) {
   .feed-layout {
     display: grid;
-    grid-template-columns: minmax(0, 640px) 280px;
-    gap: 28px;
+    grid-template-columns: minmax(0, 660px) 292px;
+    gap: 32px;
     align-items: start;
   }
 }
 
+/* ---------- Header Editorial del Feed ---------- */
+.feed-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 4px 4px;
+}
+
+.feed-header__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.feed-header__title {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.feed-header__subtitle {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.feed-header__refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  background: var(--crystal-surface-subtle, transparent);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.feed-header__refresh:hover {
+  border-color: var(--crystal-active-border, var(--primary));
+  background: var(--crystal-active-bg);
+  color: var(--primary-soft);
+  transform: translateY(-1px);
+}
+
+.feed-header__refresh:focus-visible,
+.feed-load-more__btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .feed-layout__main {
+    gap: 14px;
+  }
+
+  .feed-header {
+    padding: 0 2px;
+  }
+
+  .feed-header__title {
+    font-size: 1.32rem;
+  }
+
+  .feed-header__subtitle {
+    display: none;
+  }
+
+  .feed-header__refresh span {
+    display: none;
+  }
+
+  .feed-header__refresh {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* ---------- Stream de Publicaciones ---------- */
+.feed-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (max-width: 767px) {
+  .feed-stream {
+    gap: 12px;
+  }
+}
+
 .feed-post-highlight {
-  border-radius: var(--radius-lg, 16px);
-  box-shadow: 0 0 0 2px var(--color-accent, #a78bfa), 0 0 24px rgba(167, 139, 250, 0.25);
+  border-radius: var(--crystal-radius-lg, 22px);
+  box-shadow: 0 0 0 2px var(--primary-soft, #a78bfa), 0 0 28px rgba(139, 92, 246, 0.28);
   transition: box-shadow 0.4s ease;
+}
+
+/* ---------- Estado Vacío ---------- */
+.feed-empty {
+  background: var(--crystal-surface, var(--surface));
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
+  box-shadow: var(--crystal-highlight, none), var(--crystal-shadow-soft, none);
+  padding: 44px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.feed-empty__icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  background: var(--crystal-active-bg);
+  border: 1px solid var(--crystal-active-border);
+  color: var(--primary-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.feed-empty__title {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.feed-empty__text {
+  margin: 0;
+  max-width: 390px;
+  font-size: 0.88rem;
+  line-height: 1.52;
+  color: var(--text-muted);
 }
 
 .feed-empty__actions {
@@ -60,4 +214,119 @@
 .feed-empty__btn--primary:hover {
   background: var(--crystal-cta-bg-hover, var(--primary-dark));
   color: var(--on-primary, #ffffff);
+}
+
+/* ---------- Paginación ---------- */
+.feed-load-more {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 10px;
+}
+
+.feed-load-more__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  background: var(--crystal-surface, var(--surface));
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--crystal-highlight, none), var(--crystal-shadow-soft, none);
+  transition: border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.feed-load-more__btn:hover:not(:disabled) {
+  border-color: var(--crystal-active-border, var(--primary));
+  color: var(--primary-soft);
+  transform: translateY(-1px);
+}
+
+.feed-load-more__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- Skeletons del Feed ---------- */
+.feed-skeleton-card {
+  background: var(--crystal-surface, var(--surface));
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.feed-skeleton-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.feed-skeleton-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.feed-skeleton {
+  display: block;
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    var(--crystal-skeleton-base) 25%,
+    var(--crystal-skeleton-shine) 50%,
+    var(--crystal-skeleton-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: feedShimmer 1.5s infinite linear;
+}
+
+.feed-skeleton--avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.feed-skeleton--name {
+  width: 148px;
+  height: 14px;
+}
+
+.feed-skeleton--date {
+  width: 96px;
+  height: 11px;
+}
+
+.feed-skeleton--line-full {
+  width: 100%;
+  height: 14px;
+}
+
+.feed-skeleton--line-md {
+  width: 72%;
+  height: 14px;
+}
+
+.feed-skeleton--media {
+  width: 100%;
+  height: 220px;
+  border-radius: 16px;
+  margin-top: 4px;
+}
+
+@keyframes feedShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }

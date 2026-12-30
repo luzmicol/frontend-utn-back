@@ -7,11 +7,11 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    width: 280px;
+    width: 292px;
     position: fixed;
-    top: 24px;
+    top: 32px;
     right: max(24px, calc((100vw - var(--sidebar-width) - 984px) / 2));
-    max-height: calc(100dvh - 48px);
+    max-height: calc(100dvh - 56px);
     overflow-y: auto;
     z-index: 10;
   }
@@ -148,5 +148,70 @@
   .feed-suggestions__btn:disabled {
     opacity: 0.75;
     cursor: default;
+  }
+
+  .feed-suggestions__skeletons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .feed-suggestions__skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .feed-suggestions__skeleton-lines {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .feed-suggestions__skeleton {
+    display: block;
+    border-radius: 8px;
+    background: linear-gradient(
+      90deg,
+      var(--crystal-skeleton-base) 25%,
+      var(--crystal-skeleton-shine) 50%,
+      var(--crystal-skeleton-base) 75%
+    );
+    background-size: 200% 100%;
+    animation: suggestionsShimmer 1.5s infinite linear;
+  }
+
+  .feed-suggestions__skeleton--avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .feed-suggestions__skeleton--name {
+    width: 72%;
+    height: 12px;
+  }
+
+  .feed-suggestions__skeleton--sub {
+    width: 48%;
+    height: 10px;
+  }
+
+  .feed-suggestions__skeleton--btn {
+    width: 60px;
+    height: 26px;
+    border-radius: var(--radius-pill);
+    flex-shrink: 0;
+  }
+}
+
+@keyframes suggestionsShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
   }
 }
