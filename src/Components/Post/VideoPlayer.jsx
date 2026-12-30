@@ -1,6 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Play, Pause, Volume2, VolumeX, Maximize, RotateCcw } from 'lucide-react'
 import './VideoPlayer.css'
+
+let cachedSupportsNativeHls = null
+function getSupportsNativeHls() {
+  if (cachedSupportsNativeHls !== null) return cachedSupportsNativeHls
+  if (typeof document === 'undefined') {
+    cachedSupportsNativeHls = false
+    return false
+  }
+  const probe = document.createElement('video')
+  cachedSupportsNativeHls = Boolean(
+    probe &&
+    (probe.canPlayType('application/vnd.apple.mpegurl') || probe.canPlayType('application/x-mpegURL'))
+  )
+  return cachedSupportsNativeHls
+}
 
 function formatDuration(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return ''
@@ -20,14 +35,19 @@ function buildUniversalCloudinaryMp4(url) {
   return `${prefix}/video/upload/f_mp4,vc_h264,ac_aac,q_auto/${mp4Rest}`
 }
 
+function buildCloudinaryPosterFallback(url) {
+  if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) {
+    return ''
+  }
+  const [prefix, rest] = url.split('/video/upload/')
+  if (!rest) return ''
+  const jpgRest = rest.replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg$1')
+  return `${prefix}/video/upload/so_0,f_auto,q_auto/${jpgRest}`
+}
+
 function getVideoSources(media) {
   const sources = []
-  const probe = typeof document !== 'undefined' ? document.createElement('video') : null
-  const supportsNativeHls = Boolean(
-    probe &&
-    media?.playback_hls_url &&
-    (probe.canPlayType('application/vnd.apple.mpegurl') || probe.canPlayType('application/x-mpegURL'))
-  )
+  const supportsNativeHls = Boolean(media?.playback_hls_url && getSupportsNativeHls())
 
   if (supportsNativeHls && media?.playback_hls_url) {
     sources.push(media.playback_hls_url)
@@ -64,7 +84,13 @@ export default function VideoPlayer({ media }) {
   const [duration, setDuration] = useState(media?.duration || 0)
   const [sourceIndex, setSourceIndex] = useState(0)
 
-  const sources = getVideoSources(media)
+  const mediaUrl = media?.url
+  const mediaHlsUrl = media?.playback_hls_url
+  const sources = useMemo(
+    () => getVideoSources({ url: mediaUrl, playback_hls_url: mediaHlsUrl }),
+    [mediaUrl, mediaHlsUrl]
+  )
+  const effectivePosterUrl = media?.poster_url || buildCloudinaryPosterFallback(media?.url)
   const activeSource = sources[sourceIndex] || media?.url || media?.playback_hls_url || ''
 
   useEffect(() => {
@@ -159,12 +185,13 @@ export default function VideoPlayer({ media }) {
           onClick={handleActivate}
           aria-label='Reproducir video'
         >
-          {media.poster_url && !posterFailed ? (
+          {effectivePosterUrl && !posterFailed ? (
             <img
-              src={media.poster_url}
+              src={effectivePosterUrl}
               alt='Miniatura del video'
               className='loop-video-poster'
               loading='lazy'
+              decoding='async'
               onError={() => setPosterFailed(true)}
             />
           ) : (
@@ -185,10 +212,10 @@ export default function VideoPlayer({ media }) {
             key={activeSource}
             className='loop-video-element'
             src={activeSource}
-            poster={media.poster_url || undefined}
+            poster={effectivePosterUrl || undefined}
             playsInline
             autoPlay
-            preload='auto'
+            preload='metadata'
             onClick={togglePlay}
             onPlaying={() => {
               setPlaying(true)

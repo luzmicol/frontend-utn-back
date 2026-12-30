@@ -153,8 +153,20 @@ export default function ConversationView({
   const lastMessageIdRef = useRef(null)
   const isNearBottomRef = useRef(true)
   const forceScrollBottomRef = useRef(false)
+  const pendingScrollRestoreRef = useRef(null)
+  const onConversationReadRef = useRef(onConversationRead)
+  const onConversationActivityRef = useRef(onConversationActivity)
+
+  useEffect(() => {
+    onConversationReadRef.current = onConversationRead
+  }, [onConversationRead])
+
+  useEffect(() => {
+    onConversationActivityRef.current = onConversationActivity
+  }, [onConversationActivity])
 
   const [messages, setMessages] = useState([])
+  const [newMessagesCount, setNewMessagesCount] = useState(0)
   const [oldestLoadedPage, setOldestLoadedPage] = useState(1)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -317,6 +329,7 @@ export default function ConversationView({
     if (!listEl) return
 
     const observer = new ResizeObserver(() => {
+      if (pendingScrollRestoreRef.current) return
       if (isNearBottomRef.current || forceScrollBottomRef.current) {
         listEl.scrollTop = listEl.scrollHeight
       }
@@ -330,7 +343,7 @@ export default function ConversationView({
     return () => {
       observer.disconnect()
     }
-  }, [conversation?._id])
+  }, [conversation?._id, loading])
 
   // Carga inicial al cambiar de conversacion
   useEffect(() => {
@@ -338,6 +351,7 @@ export default function ConversationView({
     activeConversationIdRef.current = conversationId || null
     pollingInFlightRef.current = false
     pendingInitialScrollRef.current = true
+    pendingScrollRestoreRef.current = null
     lastMessageIdRef.current = null
     isNearBottomRef.current = true
     forceScrollBottomRef.current = false
@@ -351,6 +365,7 @@ export default function ConversationView({
         setLoading(true)
         setError(null)
         setConfirmDeleteId(null)
+        setNewMessagesCount(0)
         setMessages([])
         setHasMore(false)
         setOldestLoadedPage(1)
@@ -390,7 +405,7 @@ export default function ConversationView({
                 setUnreadCount(readRes.data.notifications_unread_count)
                 invalidateCache('notifications:list')
               }
-              if (onConversationRead) onConversationRead(conversationId)
+              if (onConversationReadRef.current) onConversationReadRef.current(conversationId)
             }
           })
           .catch(() => {
@@ -412,13 +427,23 @@ export default function ConversationView({
     return () => {
       isMounted = false
     }
-  }, [conversation?._id, setUnreadMessagesCount, setUnreadCount, onConversationRead])
+  }, [conversation?._id, setUnreadMessagesCount, setUnreadCount])
 
-  // Posiciona en el ultimo mensaje al abrir un chat y acompaña mensajes nuevos si el usuario esta cerca del final
+  // Posiciona en el ultimo mensaje al abrir un chat, preserva posicion al paginar arriba
+  // y acompaña mensajes nuevos solo si el usuario envio o esta cerca del final
   useLayoutEffect(() => {
     if (loading) return
 
-    const newestId = messages.length > 0 ? messages[messages.length - 1]._id : null
+    const container = listRef.current
+    if (pendingScrollRestoreRef.current && container) {
+      const { prevScrollHeight, prevScrollTop } = pendingScrollRestoreRef.current
+      pendingScrollRestoreRef.current = null
+      container.scrollTop = container.scrollHeight - prevScrollHeight + prevScrollTop
+      return
+    }
+
+    const newestMsg = messages.length > 0 ? messages[messages.length - 1] : null
+    const newestId = newestMsg?._id || null
 
     if (pendingInitialScrollRef.current) {
       pendingInitialScrollRef.current = false
@@ -457,8 +482,13 @@ export default function ConversationView({
       if (!payload?.message || String(payload.conversation_id) !== String(conversationId)) return
       setMessages((prev) => mergeMessagesUnique(prev, [payload.message]))
       const senderId = String(payload.message.fk_id_remitente?._id || payload.message.fk_id_remitente || '')
-      if (senderId && senderId !== String(currentUser?._id) && document.visibilityState === 'visible') {
-        markConversationAsRead(conversationId).catch(() => {})
+      if (senderId && senderId !== String(currentUser?._id)) {
+        if (!isNearBottomRef.current) {
+          setNewMessagesCount((prev) => prev + 1)
+        }
+        if (document.visibilityState === 'visible') {
+          markConversationAsRead(conversationId).catch(() => {})
+        }
       }
     }
 
@@ -584,7 +614,7 @@ export default function ConversationView({
                   setUnreadCount(readRes.data.notifications_unread_count)
                   invalidateCache('notifications:list')
                 }
-                if (onConversationRead) onConversationRead(conversationId)
+                if (onConversationReadRef.current) onConversationReadRef.current(conversationId)
               }
             })
             .catch(() => {
@@ -613,7 +643,7 @@ export default function ConversationView({
       clearInterval(interval)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [conversation?._id, currentUser?._id, setUnreadMessagesCount, setUnreadCount, onConversationRead])
+  }, [conversation?._id, isConnected, currentUser?._id, setUnreadMessagesCount, setUnreadCount])
 
   // Presencia activa por sesion: registro inmediato al entrar, heartbeat periodico y limpieza al salir/ocultar
   useEffect(() => {
@@ -676,6 +706,7 @@ export default function ConversationView({
 
     const container = listRef.current
     const prevScrollHeight = container ? container.scrollHeight : 0
+    const prevScrollTop = container ? container.scrollTop : 0
 
     try {
       setLoadingMore(true)
@@ -687,16 +718,12 @@ export default function ConversationView({
       if (activeConversationIdRef.current !== conversationId) return
 
       const older = res.data?.messages ?? []
+      pendingScrollRestoreRef.current = { prevScrollHeight, prevScrollTop }
       setMessages((prev) => mergeMessagesUnique(older, prev))
       setOldestLoadedPage(prevPage)
       setHasMore(prevPage > 1)
-
-      requestAnimationFrame(() => {
-        if (container) {
-          container.scrollTop = container.scrollHeight - prevScrollHeight
-        }
-      })
     } catch (err) {
+      pendingScrollRestoreRef.current = null
       if (activeConversationIdRef.current === conversationId) {
         setError(err.message || 'No se pudieron cargar mensajes anteriores.')
       }
@@ -708,7 +735,11 @@ export default function ConversationView({
   function handleScroll(event) {
     const el = event.currentTarget
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-    isNearBottomRef.current = distanceFromBottom < 160
+    const nearBottom = distanceFromBottom < 160
+    isNearBottomRef.current = nearBottom
+    if (nearBottom && newMessagesCount > 0) {
+      setNewMessagesCount(0)
+    }
 
     if (el.scrollTop < 40 && hasMore && !loadingMore) {
       handleLoadPrevious()
@@ -850,6 +881,7 @@ export default function ConversationView({
     try {
       setSending(true)
       setError(null)
+      forceScrollBottomRef.current = true
       const res = await sendMessage(conversation._id, trimmed, {
         reply_to_message_id: replyId
       })
@@ -862,12 +894,14 @@ export default function ConversationView({
       setReplyingTo(null)
       if (created) {
         forceScrollBottomRef.current = true
+        setNewMessagesCount(0)
         setMessages((prev) => mergeMessagesUnique(prev, [created]))
-        if (onConversationActivity) {
-          onConversationActivity(conversation._id, trimmed)
+        if (onConversationActivityRef.current) {
+          onConversationActivityRef.current(conversation._id, trimmed)
         }
       }
     } catch (err) {
+      forceScrollBottomRef.current = false
       setError(err.message || 'No se pudo enviar el mensaje.')
     } finally {
       setSending(false)
@@ -1178,6 +1212,39 @@ export default function ConversationView({
       {copyToast && (
         <div className='chat-copy-toast' role='status'>
           {copyToast}
+        </div>
+      )}
+
+      {newMessagesCount > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '0 0 6px' }}>
+          <button
+            type='button'
+            onClick={() => {
+              setNewMessagesCount(0)
+              scrollToBottom()
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '999px',
+              border: '1px solid rgba(139, 92, 246, 0.45)',
+              background: 'rgba(124, 58, 237, 0.92)',
+              color: '#ffffff',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)'
+            }}
+          >
+            <ChevronDown size={15} />
+            <span>
+              {newMessagesCount === 1
+                ? '1 mensaje nuevo'
+                : `${newMessagesCount} mensajes nuevos`}
+            </span>
+          </button>
         </div>
       )}
 

@@ -3,7 +3,11 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { acceptLegalTerms, rejectLegalTerms } from '../../services/authService'
 
-const CURRENT_TERMS_VERSION = '1.0.0'
+const FALLBACK_LEGAL_VERSIONS = {
+  terms: '1.1.0',
+  privacy: '1.1.0',
+  guidelines: '1.1.0'
+}
 
 export default function LegalAcceptanceGate() {
   const { user, refreshUser } = useAuth()
@@ -13,19 +17,23 @@ export default function LegalAcceptanceGate() {
   const [error, setError] = useState('')
 
   // Siempre permitir acceder a documentos legales y a Configuracion (para poder eliminar la cuenta)
-  if (!user || location.pathname.startsWith('/legal') || location.pathname.startsWith('/settings')) {
+  if (!user || !user.email_verificado || location.pathname.startsWith('/legal') || location.pathname.startsWith('/settings')) {
     return null
   }
 
+  const requiredVersions = user.current_legal_versions || FALLBACK_LEGAL_VERSIONS
   const acc = user.legal_acceptance
-  const isUpToDate = Boolean(
+  const isUpToDate = user.needs_legal_acceptance === false || Boolean(
     acc &&
     acc.accepted_at &&
-    acc.terms_version === CURRENT_TERMS_VERSION &&
-    acc.privacy_version === CURRENT_TERMS_VERSION
+    acc.terms_version === requiredVersions.terms &&
+    acc.privacy_version === requiredVersions.privacy &&
+    acc.guidelines_version === requiredVersions.guidelines
   )
 
   if (isUpToDate) return null
+
+  const displayVersion = requiredVersions.terms || FALLBACK_LEGAL_VERSIONS.terms
 
   async function handleAccept() {
     setSubmitting(true)
@@ -86,7 +94,7 @@ export default function LegalAcceptanceGate() {
       >
         <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Actualizamos las condiciones de LOOP</h2>
         <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-          Para continuar usando LOOP es necesario revisar y aceptar la versión vigente ({CURRENT_TERMS_VERSION}) de nuestras{' '}
+          Para continuar usando LOOP es necesario revisar y aceptar la versión vigente ({displayVersion}) de nuestras{' '}
           <Link to='/legal/terms' target='_blank' rel='noreferrer'>Bases y Condiciones</Link>,{' '}
           <Link to='/legal/privacy' target='_blank' rel='noreferrer'>Política de Privacidad</Link> y{' '}
           <Link to='/legal/guidelines' target='_blank' rel='noreferrer'>Normas de Comunidad</Link>.

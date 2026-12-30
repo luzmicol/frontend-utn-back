@@ -1,16 +1,16 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import LoginScreen from './screens/LoginScreen/LoginScreen'
-import RegisterScreen from './screens/RegisterScreen/RegisterScreen'
-import ForgotPasswordScreen from './screens/ForgotPasswordScreen/ForgotPasswordScreen'
-import ResetPasswordScreen from './screens/ResetPasswordScreen/ResetPasswordScreen'
-import VerifyEmailScreen from './screens/VerifyEmailScreen/VerifyEmailScreen'
-import ResendEmailVerificationScreen from './screens/ResendEmailVerificationScreen/ResendEmailVerificationScreen'
-import FeedScreen from './screens/FeedScreen/FeedScreen'
 import AppLayout from './Components/Layout/AppLayout'
 import AuthMiddleware from './Middleware/AuthMiddleware'
 import ErrorBoundary from './Components/UI/ErrorBoundary'
 
+const LoginScreen = lazy(() => import('./screens/LoginScreen/LoginScreen'))
+const RegisterScreen = lazy(() => import('./screens/RegisterScreen/RegisterScreen'))
+const ForgotPasswordScreen = lazy(() => import('./screens/ForgotPasswordScreen/ForgotPasswordScreen'))
+const ResetPasswordScreen = lazy(() => import('./screens/ResetPasswordScreen/ResetPasswordScreen'))
+const VerifyEmailScreen = lazy(() => import('./screens/VerifyEmailScreen/VerifyEmailScreen'))
+const ResendEmailVerificationScreen = lazy(() => import('./screens/ResendEmailVerificationScreen/ResendEmailVerificationScreen'))
+const FeedScreen = lazy(() => import('./screens/FeedScreen/FeedScreen'))
 const ExploreScreen = lazy(() => import('./screens/ExploreScreen/ExploreScreen'))
 const CommunitiesScreen = lazy(() => import('./screens/CommunitiesScreen/CommunitiesScreen'))
 const CommunityDetailScreen = lazy(() => import('./screens/CommunityDetailScreen/CommunityDetailScreen'))
@@ -34,41 +34,36 @@ function RouteFallback() {
 const App = () => {
   return (
     <ErrorBoundary>
-      <Routes>
-      <Route element={<AuthMiddleware />}>
-        <Route element={<AppLayout />}>
-          <Route path='/' element={<FeedScreen />} />
-          <Route path='/posts/:post_id' element={<PostDetailScreen />} />
-          <Route path='/explore' element={<ExploreScreen />} />
-          <Route path='/communities' element={<CommunitiesScreen />} />
-          <Route path='/communities/:community_id' element={<CommunityDetailScreen />} />
-          <Route path='/messages' element={<MessagesScreen />} />
-          <Route path='/notifications' element={<NotificationsScreen />} />
-          <Route path='/profile' element={<ProfileScreen />} />
-          <Route path='/users/:user_id' element={<ProfileScreen />} />
-          <Route path='/settings' element={<SettingsScreen />} />
-          <Route path='/moderation' element={<ModerationScreen />} />
-        </Route>
-      </Route>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route element={<AuthMiddleware />}>
+            <Route element={<AppLayout />}>
+              <Route path='/' element={<FeedScreen />} />
+              <Route path='/posts/:post_id' element={<PostDetailScreen />} />
+              <Route path='/explore' element={<ExploreScreen />} />
+              <Route path='/communities' element={<CommunitiesScreen />} />
+              <Route path='/communities/:community_id' element={<CommunityDetailScreen />} />
+              <Route path='/messages' element={<MessagesScreen />} />
+              <Route path='/notifications' element={<NotificationsScreen />} />
+              <Route path='/profile' element={<ProfileScreen />} />
+              <Route path='/users/:user_id' element={<ProfileScreen />} />
+              <Route path='/settings' element={<SettingsScreen />} />
+              <Route path='/moderation' element={<ModerationScreen />} />
+            </Route>
+          </Route>
 
-      <Route path='/login' element={<LoginScreen />} />
-      <Route path='/register' element={<RegisterScreen />} />
-      <Route path='/forgot-password' element={<ForgotPasswordScreen />} />
-      <Route path='/reset-password' element={<ResetPasswordScreen />} />
-      <Route path='/verify-email' element={<VerifyEmailScreen />} />
-      <Route path='/resend-email-verification' element={<ResendEmailVerificationScreen />} />
-      <Route path='/legal/terms' element={<Suspense fallback={<RouteFallback />}><LegalScreen docType='terms' /></Suspense>} />
-      <Route path='/legal/privacy' element={<Suspense fallback={<RouteFallback />}><LegalScreen docType='privacy' /></Suspense>} />
-      <Route path='/legal/guidelines' element={<Suspense fallback={<RouteFallback />}><LegalScreen docType='guidelines' /></Suspense>} />
-      <Route
-        path='*'
-        element={
-          <Suspense fallback={<RouteFallback />}>
-            <NotFoundScreen />
-          </Suspense>
-        }
-      />
-      </Routes>
+          <Route path='/login' element={<LoginScreen />} />
+          <Route path='/register' element={<RegisterScreen />} />
+          <Route path='/forgot-password' element={<ForgotPasswordScreen />} />
+          <Route path='/reset-password' element={<ResetPasswordScreen />} />
+          <Route path='/verify-email' element={<VerifyEmailScreen />} />
+          <Route path='/resend-email-verification' element={<ResendEmailVerificationScreen />} />
+          <Route path='/legal/terms' element={<LegalScreen docType='terms' />} />
+          <Route path='/legal/privacy' element={<LegalScreen docType='privacy' />} />
+          <Route path='/legal/guidelines' element={<LegalScreen docType='guidelines' />} />
+          <Route path='*' element={<NotFoundScreen />} />
+        </Routes>
+      </Suspense>
     </ErrorBoundary>
   )
 }
