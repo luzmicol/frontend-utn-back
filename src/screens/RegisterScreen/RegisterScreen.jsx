@@ -5,6 +5,7 @@ import useRequest from '../../hooks/useRequest'
 import { register } from '../../services/authService'
 import AuthLayout from '../../Components/AuthLayout/AuthLayout'
 import Alert from '../../Components/Alert/Alert'
+import './RegisterScreen.css'
 import { Form, FormField, FormButton } from '../../Components/Form/Form'
 
 function calculateClientAge(dateStr) {
@@ -82,42 +83,22 @@ function RegisterScreen() {
 
   if (underageBlocked) {
     return (
-      <AuthLayout title='LOOP'>
-        <div
-          style={{
-            textAlign: 'center',
-            padding: '1.25rem 0.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.85rem',
-            alignItems: 'center'
-          }}
-        >
-          <span
-            style={{
-              fontSize: '0.78rem',
-              letterSpacing: '0.08em',
-              fontWeight: 700,
-              color: 'var(--primary-soft, #a78bfa)',
-              background: 'var(--primary-halo, rgba(139,92,246,0.16))',
-              border: '1px solid rgba(139,92,246,0.35)',
-              borderRadius: '999px',
-              padding: '0.35rem 0.9rem'
-            }}
-          >
-            GO PLAY OUTSIDE THE PHONE 🌱
-          </span>
-          <h2 style={{ margin: 0, fontSize: '1.35rem', color: 'var(--text)' }}>
+      <main className='age-gate' aria-labelledby='age-gate-title'>
+        <section className='age-gate__card'>
+          <img
+            src='/loop-wordmark.png'
+            alt=''
+            aria-hidden='true'
+            className='age-gate__logo'
+          />
+          <h1 id='age-gate-title' className='age-gate__title'>
             Hay vida más allá de la pantalla.
-          </h2>
-          <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.93rem', lineHeight: 1.55 }}>
-            Todavía no tenés 16 años para entrar a LOOP. Salí, explorá y disfrutá un rato. Te esperamos cuando llegue tu momento.
+          </h1>
+          <p className='age-gate__message'>
+            Para crear una cuenta en LOOP necesitás tener al menos 16 años. Te esperamos cuando llegue tu momento.
           </p>
-          <p style={{ margin: '0.5rem 0 0', fontWeight: 600, color: 'var(--primary-soft)', fontSize: '0.88rem' }}>
-            LOOP · See you soon.
-          </p>
-        </div>
-      </AuthLayout>
+        </section>
+      </main>
     )
   }
 
