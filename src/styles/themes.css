@@ -503,6 +503,7 @@
 :root.theme-transitioning .settings-card,
 :root.theme-transitioning .sidebar__link,
 :root.theme-transitioning .sidebar__cta,
+:root.theme-transitioning .mobile-nav__create,
 :root.theme-transitioning .theme-option,
 :root.theme-transitioning .accent-swatch {
   transition:

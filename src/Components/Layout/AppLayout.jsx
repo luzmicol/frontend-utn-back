@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, LogOut, Menu, PenSquare, Search, Settings, X } from 'lucide-react'
+import { Bell, LogOut, Menu, Plus, Search, Settings, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
@@ -21,9 +21,11 @@ import {
   SCRUB_CONFIG
 } from '../../utils/navigationGestures'
 import LogoutConfirmModal from './LogoutConfirmModal'
+import CreatePostModal from './CreatePostModal'
 import LegalAcceptanceGate from '../Legal/LegalAcceptanceGate'
 import AppFooter from './AppFooter'
 import NavigationScrollManager from './NavigationScrollManager'
+import { invalidateCache, SHARED_CACHE_KEYS } from '../../utils/memoryCache'
 import './AppLayout.css'
 
 function RouteFallback() {
@@ -41,6 +43,7 @@ export default function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [showLogoutModal, setShowLogoutModal] = useState(false)
+  const [showCreateModal, setShowCreateModal] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [topSearchQuery, setTopSearchQuery] = useState('')
   const [topSearchResults, setTopSearchResults] = useState([])
@@ -159,6 +162,7 @@ export default function AppLayout() {
 
   function handleMobileNavTouchStart(event) {
     if (event.touches.length !== 1) return
+    if (event.target?.closest?.('.mobile-nav__create')) return
     const navEl = mobileNavRef.current
     if (!navEl) return
 
@@ -283,8 +287,17 @@ export default function AppLayout() {
     }
   }
 
-  function handleCreatePostClick() {
-    navigate('/', { state: { focusComposer: Date.now() } })
+  function handleOpenCreateModal() {
+    setMobileMenuOpen(false)
+    setShowCreateModal(true)
+  }
+
+  function handleModalPostCreated(newPost) {
+    invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
+    if (user?._id) {
+      invalidateCache(`profile:posts:${user._id}:`)
+    }
+    window.dispatchEvent(new CustomEvent('loop:post-created', { detail: newPost }))
   }
 
   function handleConfirmLogout() {
@@ -414,15 +427,6 @@ export default function AppLayout() {
 
           <button
             type='button'
-            className='mobile-header__create'
-            onClick={handleCreatePostClick}
-            aria-label='Crear publicación'
-          >
-            <PenSquare size={17} strokeWidth={2} />
-          </button>
-
-          <button
-            type='button'
             className={`mobile-header__menu${mobileMenuOpen ? ' mobile-header__menu--open' : ''}`}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
@@ -512,7 +516,7 @@ export default function AppLayout() {
           style={mobileNavIndicatorStyle}
           aria-hidden='true'
         />
-        {MOBILE_NAV_ITEMS.map(({ key, to, label, icon: Icon, end }) => {
+        {MOBILE_NAV_ITEMS.slice(0, 2).map(({ key, to, label, icon: Icon, end }) => {
           const isVisualActive = visualMobileKey === key
           const isRouteActive = activeMobileKey === key
           return (
@@ -538,6 +542,44 @@ export default function AppLayout() {
             >
               <span className='mobile-nav__icon-wrap'>
                 <Icon size={20} strokeWidth={isVisualActive ? 2.25 : 2} className='mobile-nav__icon' />
+              </span>
+              <span className='mobile-nav__label'>{label}</span>
+            </NavLink>
+          )
+        })}
+
+        <div className='mobile-nav__create-slot'>
+          <button
+            type='button'
+            className='mobile-nav__create'
+            onClick={handleOpenCreateModal}
+            aria-label='Crear publicación'
+          >
+            <Plus size={22} strokeWidth={2.5} aria-hidden='true' />
+          </button>
+        </div>
+
+        {MOBILE_NAV_ITEMS.slice(2).map(({ key, to, label, icon: Icon, end }) => {
+          const isVisualActive = visualMobileKey === key
+          const isRouteActive = activeMobileKey === key
+          return (
+            <NavLink
+              key={key}
+              ref={registerMobileNavItem(key)}
+              to={to}
+              end={end}
+              onClick={(event) => {
+                if (Date.now() < scrubStateRef.current.suppressClickUntil) {
+                  event.preventDefault()
+                  return
+                }
+              }}
+              className={({ isActive }) =>
+                `mobile-nav__link${isVisualActive || (!scrubMobileKey && (isActive || isRouteActive)) ? ' mobile-nav__link--active' : ''}`
+              }
+            >
+              <span className='mobile-nav__icon-wrap'>
+                <Icon size={20} strokeWidth={isVisualActive ? 2.25 : 2} className='mobile-nav__icon' />
                 {to === '/messages' && unreadMessagesCount > 0 && (
                   <span className='mobile-nav__badge'>{messagesBadgeText}</span>
                 )}
@@ -547,6 +589,12 @@ export default function AppLayout() {
           )
         })}
       </nav>
+
+      <CreatePostModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onPostCreated={handleModalPostCreated}
+      />
 
       <LogoutConfirmModal
         isOpen={showLogoutModal}

@@ -1,10 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
   DESKTOP_EXPLORE_TABS,
   DESKTOP_NAV_DESTINATIONS,
   EXPLORE_SEARCH_FILTERS,
+  MOBILE_BOTTOM_BAR_SLOTS,
   MOBILE_EXPLORE_TABS,
+  MOBILE_HEADER_ACTIONS,
   MOBILE_NAV_DESTINATIONS,
   buildExploreSearchParams,
   mapExploreTabForViewport,
@@ -314,4 +318,75 @@ test('scrub tactil en barra inferior movil: cancela ante scroll vertical y selec
   assert.equal(findDestinationIndexAtX(rects, 310), 3)
   assert.equal(findDestinationIndexAtX(rects, 0), 0)
   assert.equal(findDestinationIndexAtX(rects, 400), 3)
+})
+
+test('barra inferior movil: 5 espacios con boton central Crear (+) como accion y 4 destinos de navegacion', () => {
+  assert.equal(MOBILE_BOTTOM_BAR_SLOTS.length, 5)
+  assert.deepEqual(
+    MOBILE_BOTTOM_BAR_SLOTS.map((s) => ({ type: s.type, key: s.key })),
+    [
+      { type: 'nav', key: 'home' },
+      { type: 'nav', key: 'explore' },
+      { type: 'action', key: 'create' },
+      { type: 'nav', key: 'messages' },
+      { type: 'nav', key: 'profile' }
+    ]
+  )
+  // El header movil ya no incluye el boton Crear duplicado
+  assert.deepEqual(MOBILE_HEADER_ACTIONS, ['search', 'notifications', 'menu'])
+  assert.equal(MOBILE_HEADER_ACTIONS.includes('create'), false)
+  // El indicador deslizante nunca selecciona "create" como destino activo
+  assert.notEqual(resolveMobileNavKey('/'), 'create')
+  assert.notEqual(resolveMobileNavKey('/explore'), 'create')
+  assert.notEqual(resolveMobileNavKey('/messages'), 'create')
+  assert.notEqual(resolveMobileNavKey('/profile'), 'create')
+})
+
+test('reubicacion de Crear en movil: presente en barra inferior, ausente en header movil, intacto en escritorio y reutiliza PostComposer', () => {
+  const srcRoot = resolve(import.meta.dirname, '..')
+  const appLayoutJsx = readFileSync(resolve(srcRoot, 'Components/Layout/AppLayout.jsx'), 'utf8')
+  const sidebarJsx = readFileSync(resolve(srcRoot, 'Components/Layout/Sidebar.jsx'), 'utf8')
+  const createModalJsx = readFileSync(resolve(srcRoot, 'Components/Layout/CreatePostModal.jsx'), 'utf8')
+
+  // Ausencia de boton duplicado en header movil
+  assert.equal(appLayoutJsx.includes("className='mobile-header__create'"), false)
+  // Presencia del boton central en barra inferior con icono Plus y nombre accesible
+  assert.equal(appLayoutJsx.includes("className='mobile-nav__create'"), true)
+  assert.equal(appLayoutJsx.includes("aria-label='Crear publicación'"), true)
+  assert.equal(appLayoutJsx.includes('<Plus '), true)
+  // El boton central no se registra en el indicador deslizante
+  assert.equal(appLayoutJsx.includes("registerMobileNavItem('create')"), false)
+  // Conservacion del boton actual en escritorio
+  assert.equal(sidebarJsx.includes("className='sidebar__cta'"), true)
+  assert.equal(sidebarJsx.includes('Crear publicacion'), true)
+  // Reutilizacion del compositor existente en el modal sin navegacion
+  assert.equal(createModalJsx.includes("import PostComposer from '../Post/PostComposer'"), true)
+  assert.equal(createModalJsx.includes('<PostComposer'), true)
+  assert.equal(createModalJsx.includes('useNavigate'), false)
+})
+
+test('boton central Crear usa tokens dinamicos por acento en los 6 temas y respeta reduced-motion', () => {
+  const srcRoot = resolve(import.meta.dirname, '..')
+  const appLayoutCss = readFileSync(resolve(srcRoot, 'Components/Layout/AppLayout.css'), 'utf8')
+  const createModalCss = readFileSync(resolve(srcRoot, 'Components/Layout/CreatePostModal.css'), 'utf8')
+  const themesCss = readFileSync(resolve(srcRoot, 'styles/themes.css'), 'utf8')
+
+  const createBlockMatch = appLayoutCss.match(/\.mobile-nav__create\s*\{[\s\S]*?\}/)
+  assert.ok(createBlockMatch, 'Debe existir la regla .mobile-nav__create en AppLayout.css')
+  const createBlock = createBlockMatch[0]
+  assert.equal(createBlock.includes('var(--crystal-cta-bg'), true)
+  assert.equal(createBlock.includes('var(--on-primary'), true)
+  // Sin hardcodear violeta en el boton
+  assert.equal(createBlock.includes('#8b5cf6'), false)
+  assert.equal(createBlock.includes('#7c3aed'), false)
+
+  // Verificar que los 6 acentos definen --crystal-cta-bg y --on-primary en modo oscuro y claro
+  for (const accent of ['violet', 'amber', 'ice', 'ruby', 'emerald', 'silver']) {
+    assert.equal(themesCss.includes(`[data-theme='dark'][data-accent='${accent}']`), true)
+    assert.equal(themesCss.includes(`[data-theme='light'][data-accent='${accent}']`), true)
+  }
+
+  // Compatibilidad con prefers-reduced-motion
+  assert.equal(appLayoutCss.includes('.mobile-nav__create:active'), true)
+  assert.equal(createModalCss.includes('@media (prefers-reduced-motion: reduce)'), true)
 })

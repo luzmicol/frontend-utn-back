@@ -315,11 +315,26 @@ export default function FeedScreen() {
 
   function handlePostCreated(newPost) {
     setPosts((prev) => {
-      const next = [newPost, ...prev]
+      const next = mergePostsUnique([newPost], prev)
       setCachedData(FEED_CACHE_KEY, { posts: next, hasMore }, CACHE_TTL.FEED)
       return next
     })
   }
+
+  // Sincronizar publicaciones creadas desde el modal movil sin cambiar de ruta
+  useEffect(() => {
+    function onGlobalPostCreated(event) {
+      const created = event?.detail
+      if (!created?._id) return
+      setPosts((prev) => {
+        const next = mergePostsUnique([created], prev)
+        setCachedData(FEED_CACHE_KEY, { posts: next, hasMore }, CACHE_TTL.FEED)
+        return next
+      })
+    }
+    window.addEventListener('loop:post-created', onGlobalPostCreated)
+    return () => window.removeEventListener('loop:post-created', onGlobalPostCreated)
+  }, [hasMore])
 
   function handlePostUpdated(updatedPost) {
     setPosts((prev) => {

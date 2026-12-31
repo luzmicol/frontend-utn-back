@@ -536,12 +536,50 @@
   border: 1px solid var(--crystal-border-strong, var(--glass-border));
   box-shadow: var(--crystal-highlight, none), 0 12px 32px rgba(0, 0, 0, 0.4);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 54px minmax(0, 1fr) minmax(0, 1fr);
   align-items: stretch;
   z-index: 20;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.mobile-nav__create-slot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-nav__create {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--crystal-cta-border, rgba(255, 255, 255, 0.24));
+  background: var(--crystal-cta-bg, var(--primary));
+  color: var(--on-primary, #ffffff);
+  box-shadow: var(--crystal-cta-shadow, 0 6px 18px var(--primary-halo));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition:
+    transform var(--duration-press, 110ms) var(--ease-crystal, cubic-bezier(0.22, 1, 0.36, 1)),
+    background var(--duration-fast, 175ms) var(--ease-crystal, ease-out),
+    box-shadow var(--duration-fast, 175ms) var(--ease-crystal, ease-out);
+}
+
+@media (hover: hover) {
+  .mobile-nav__create:hover {
+    background: var(--crystal-cta-bg-hover, var(--primary-dark));
+  }
+}
+
+.mobile-nav__create:active {
+  transform: scale(0.92);
 }
 
 .mobile-nav__indicator {
@@ -730,14 +768,20 @@
     left: 10px;
     right: 10px;
     padding: 0 4px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .mobile-nav__create {
+    width: 42px;
+    height: 42px;
   }
 
   .mobile-nav__label {
-    font-size: 0.68rem;
+    font-size: 0.65rem;
   }
 
   .mobile-header__actions {
-    gap: 5px;
+    gap: 6px;
   }
 }
 
@@ -762,11 +806,13 @@
   .mobile-nav__indicator,
   .mobile-nav__icon,
   .mobile-nav__link,
-  .mobile-nav__label {
+  .mobile-nav__label,
+  .mobile-nav__create {
     transition: none !important;
   }
 
-  .mobile-nav__link--active .mobile-nav__icon {
+  .mobile-nav__link--active .mobile-nav__icon,
+  .mobile-nav__create:active {
     transform: none;
   }
 }

@@ -223,6 +223,7 @@
 :root[data-theme='light'] .chat-bubble--mine,
 :root[data-theme='light'] .form-button,
 :root[data-theme='light'] .mobile-header__create,
+:root[data-theme='light'] .mobile-nav__create,
 :root[data-theme='light'] .mobile-header__badge,
 :root[data-theme='light'] .sidebar__create-btn,
 :root[data-theme='light'] .sidebar__badge {

@@ -7,6 +7,18 @@ export const MOBILE_NAV_DESTINATIONS = [
   { key: 'profile', to: '/profile', label: 'Perfil', end: false }
 ]
 
+// Orden visual de los 5 espacios de la barra inferior movil (el boton central es una accion, no una ruta)
+export const MOBILE_BOTTOM_BAR_SLOTS = [
+  { type: 'nav', key: 'home', to: '/', label: 'Inicio' },
+  { type: 'nav', key: 'explore', to: '/explore', label: 'Explorar' },
+  { type: 'action', key: 'create', label: 'Crear publicación' },
+  { type: 'nav', key: 'messages', to: '/messages', label: 'Mensajes' },
+  { type: 'nav', key: 'profile', to: '/profile', label: 'Perfil' }
+]
+
+// Acciones del header movil simplificado (sin boton Crear duplicado)
+export const MOBILE_HEADER_ACTIONS = ['search', 'notifications', 'menu']
+
 export const DESKTOP_NAV_DESTINATIONS = [
   { key: 'home', to: '/', label: 'Inicio', end: true },
   { key: 'explore', to: '/explore', label: 'Explorar', end: false },

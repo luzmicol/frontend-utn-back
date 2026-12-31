@@ -1,0 +1,107 @@
+.create-post-modal__overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(6, 5, 12, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  z-index: 60;
+  animation: createModalBackdropIn var(--duration-fast, 175ms) var(--ease-crystal, ease-out) both;
+}
+
+.create-post-modal__dialog {
+  width: min(560px, 100%);
+  margin: auto 0;
+  background: var(--crystal-surface-strong, var(--surface));
+  backdrop-filter: var(--crystal-blur, blur(26px));
+  -webkit-backdrop-filter: var(--crystal-blur, blur(26px));
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  border-radius: var(--crystal-radius-lg, 22px);
+  box-shadow: var(--crystal-highlight, none), 0 24px 60px rgba(0, 0, 0, 0.44);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: createModalDialogIn var(--duration-modal, 240ms) var(--ease-crystal-out, ease-out) both;
+}
+
+.create-post-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.create-post-modal__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.create-post-modal__close {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--crystal-border, var(--border));
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-micro, 140ms) ease,
+    color var(--duration-micro, 140ms) ease,
+    transform var(--duration-press, 110ms) ease;
+}
+
+.create-post-modal__close:hover {
+  color: var(--text);
+  background-color: var(--crystal-surface-hover, var(--surface-elevated));
+}
+
+.create-post-modal__close:active {
+  transform: scale(0.94);
+}
+
+.create-post-modal__body .post-composer {
+  margin: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@keyframes createModalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes createModalDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .create-post-modal__overlay,
+  .create-post-modal__dialog {
+    animation: none !important;
+  }
+
+  .create-post-modal__close {
+    transition: none !important;
+  }
+}
