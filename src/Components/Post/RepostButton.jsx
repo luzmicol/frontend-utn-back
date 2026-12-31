@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Repeat2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { getPostReposts, repostPost, unrepostPost } from '../../services/postService'
@@ -12,33 +12,60 @@ export default function RepostButton({
   onError
 }) {
   const { user: currentUser } = useAuth()
+  const currentUserId = currentUser?._id ?? null
   const hasInitialData = initialRepostsCount !== undefined
-  const [prevInitial, setPrevInitial] = useState({
+  const [prevContext, setPrevContext] = useState({
+    postId,
+    userId: currentUserId,
     count: initialRepostsCount,
     reposted: initialRepostedByMe
   })
   const [repostsCount, setRepostsCount] = useState(initialRepostsCount ?? 0)
   const [repostedByMe, setRepostedByMe] = useState(Boolean(initialRepostedByMe))
   const [busy, setBusy] = useState(false)
+  const mutationSeqRef = useRef(0)
+  const hasUserInteractedRef = useRef(false)
 
-  if (
+  const contextChanged =
+    postId !== prevContext.postId || currentUserId !== prevContext.userId
+  const initialChanged =
     hasInitialData &&
-    (initialRepostsCount !== prevInitial.count || initialRepostedByMe !== prevInitial.reposted)
-  ) {
-    setPrevInitial({ count: initialRepostsCount, reposted: initialRepostedByMe })
+    (initialRepostsCount !== prevContext.count || initialRepostedByMe !== prevContext.reposted)
+
+  if (contextChanged || initialChanged) {
+    setPrevContext({
+      postId,
+      userId: currentUserId,
+      count: initialRepostsCount,
+      reposted: initialRepostedByMe
+    })
     setRepostsCount(initialRepostsCount ?? 0)
     setRepostedByMe(Boolean(initialRepostedByMe))
+    if (contextChanged) {
+      setBusy(false)
+    }
   }
+
+  useEffect(() => {
+    mutationSeqRef.current += 1
+    hasUserInteractedRef.current = false
+  }, [postId, currentUserId])
 
   useEffect(() => {
     if (hasInitialData) return
 
     let isMounted = true
+    const loadSeq = mutationSeqRef.current
 
     async function loadReposts() {
       try {
         const response = await getPostReposts(postId)
-        if (isMounted && response.data) {
+        if (
+          isMounted &&
+          !hasUserInteractedRef.current &&
+          loadSeq === mutationSeqRef.current &&
+          response.data
+        ) {
           const count = response.data.reposts_count ?? 0
           const byMe = Boolean(response.data.reposted_by_me)
           setRepostsCount(count)
@@ -61,10 +88,13 @@ export default function RepostButton({
     return () => {
       isMounted = false
     }
-  }, [postId, hasInitialData, onRepostInfoChange])
+  }, [postId, currentUserId, hasInitialData, onRepostInfoChange])
 
   async function handleToggle() {
     if (busy) return
+
+    const seq = ++mutationSeqRef.current
+    hasUserInteractedRef.current = true
 
     const prevReposted = repostedByMe
     const prevCount = repostsCount
@@ -86,6 +116,7 @@ export default function RepostButton({
 
     try {
       const response = nextReposted ? await repostPost(postId) : await unrepostPost(postId)
+      if (seq !== mutationSeqRef.current) return
       if (response.data) {
         const finalCount = response.data.reposts_count ?? nextCount
         const finalByMe = Boolean(response.data.reposted_by_me)
@@ -103,13 +134,23 @@ export default function RepostButton({
         }
       }
     } catch (err) {
+      if (seq !== mutationSeqRef.current) return
       setRepostedByMe(prevReposted)
       setRepostsCount(prevCount)
+      if (onRepostInfoChange) {
+        onRepostInfoChange({
+          reposts_count: prevCount,
+          reposted_by_me: prevReposted,
+          latest_repost_by: null
+        })
+      }
       if (onError) {
         onError(err.message || 'No se pudo actualizar el repost.')
       }
     } finally {
-      setBusy(false)
+      if (seq === mutationSeqRef.current) {
+        setBusy(false)
+      }
     }
   }
 

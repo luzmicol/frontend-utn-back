@@ -238,6 +238,7 @@ export default function FeedSuggestionsSidebar() {
                       name={person.nombre}
                       avatarUrl={person.avatar_url}
                       size='sm'
+                      priority
                     />
                     <div className='feed-suggestions__meta'>
                       <span className='feed-suggestions__name'>{person.nombre}</span>
@@ -290,6 +291,7 @@ export default function FeedSuggestionsSidebar() {
                       name={community.nombre}
                       avatarUrl={community.imagen_url}
                       size='sm'
+                      priority
                     />
                     <div className='feed-suggestions__meta'>
                       <span className='feed-suggestions__name'>{community.nombre}</span>

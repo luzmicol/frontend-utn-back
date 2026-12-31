@@ -515,6 +515,13 @@
   background-color: var(--bg);
 }
 
+.post-card__image-wrap--legacy {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .post-card--clickable {
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease;

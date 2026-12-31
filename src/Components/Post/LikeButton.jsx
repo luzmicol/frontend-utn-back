@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Heart } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import { getPostLikes, likePost, unlikePost } from '../../services/postService'
 
 export default function LikeButton({
@@ -9,33 +10,61 @@ export default function LikeButton({
   onLikeChange,
   onError
 }) {
+  const { user: currentUser } = useAuth()
+  const currentUserId = currentUser?._id ?? null
   const hasInitialData = initialLikesCount !== undefined
-  const [prevInitial, setPrevInitial] = useState({
+  const [prevContext, setPrevContext] = useState({
+    postId,
+    userId: currentUserId,
     count: initialLikesCount,
     liked: initialLikedByMe
   })
   const [likesCount, setLikesCount] = useState(initialLikesCount ?? 0)
   const [likedByMe, setLikedByMe] = useState(Boolean(initialLikedByMe))
   const [busy, setBusy] = useState(false)
+  const mutationSeqRef = useRef(0)
+  const hasUserInteractedRef = useRef(false)
 
-  if (
+  const contextChanged =
+    postId !== prevContext.postId || currentUserId !== prevContext.userId
+  const initialChanged =
     hasInitialData &&
-    (initialLikesCount !== prevInitial.count || initialLikedByMe !== prevInitial.liked)
-  ) {
-    setPrevInitial({ count: initialLikesCount, liked: initialLikedByMe })
+    (initialLikesCount !== prevContext.count || initialLikedByMe !== prevContext.liked)
+
+  if (contextChanged || initialChanged) {
+    setPrevContext({
+      postId,
+      userId: currentUserId,
+      count: initialLikesCount,
+      liked: initialLikedByMe
+    })
     setLikesCount(initialLikesCount ?? 0)
     setLikedByMe(Boolean(initialLikedByMe))
+    if (contextChanged) {
+      setBusy(false)
+    }
   }
+
+  useEffect(() => {
+    mutationSeqRef.current += 1
+    hasUserInteractedRef.current = false
+  }, [postId, currentUserId])
 
   useEffect(() => {
     if (hasInitialData) return
 
     let isMounted = true
+    const loadSeq = mutationSeqRef.current
 
     async function loadLikes() {
       try {
         const response = await getPostLikes(postId)
-        if (isMounted && response.data) {
+        if (
+          isMounted &&
+          !hasUserInteractedRef.current &&
+          loadSeq === mutationSeqRef.current &&
+          response.data
+        ) {
           setLikesCount(response.data.likes_count ?? 0)
           setLikedByMe(Boolean(response.data.liked_by_me))
         }
@@ -49,10 +78,13 @@ export default function LikeButton({
     return () => {
       isMounted = false
     }
-  }, [postId, hasInitialData])
+  }, [postId, currentUserId, hasInitialData])
 
   async function handleToggle() {
     if (busy) return
+
+    const seq = ++mutationSeqRef.current
+    hasUserInteractedRef.current = true
 
     const prevLiked = likedByMe
     const prevCount = likesCount
@@ -66,6 +98,7 @@ export default function LikeButton({
 
     try {
       const response = nextLiked ? await likePost(postId) : await unlikePost(postId)
+      if (seq !== mutationSeqRef.current) return
       if (response.data) {
         const finalCount = response.data.likes_count ?? nextCount
         const finalLiked = Boolean(response.data.liked_by_me)
@@ -76,13 +109,16 @@ export default function LikeButton({
         }
       }
     } catch (err) {
+      if (seq !== mutationSeqRef.current) return
       setLikedByMe(prevLiked)
       setLikesCount(prevCount)
       if (onError) {
         onError(err.message || 'No se pudo actualizar el me gusta.')
       }
     } finally {
-      setBusy(false)
+      if (seq === mutationSeqRef.current) {
+        setBusy(false)
+      }
     }
   }
 

@@ -385,6 +385,7 @@ export default function PostCard({
                 name={post.fk_id_usuario?.nombre || 'Usuario'}
                 avatarUrl={post.fk_id_usuario?.avatar_url}
                 size='md'
+                priority={priority}
               />
             </Link>
           ) : (
@@ -392,6 +393,7 @@ export default function PostCard({
               name={post.fk_id_usuario?.nombre || 'Usuario'}
               avatarUrl={post.fk_id_usuario?.avatar_url}
               size='md'
+              priority={priority}
             />
           )}
           <div className='post-card__meta'>
@@ -652,7 +654,13 @@ export default function PostCard({
             <VideoPlayer media={post.media.find((m) => m?.type === 'video')} />
           )}
           {postImages.length === 1 && (
-            <div className='post-card__image-wrap'>
+            <div
+              className={`post-card__image-wrap${
+                !(postImages[0].width > 0 && postImages[0].height > 0)
+                  ? ' post-card__image-wrap--legacy'
+                  : ''
+              }`}
+            >
               {failedImageUrls.has(postImages[0].url) ? (
                 <div className='post-card__image-fallback' role='img' aria-label='No se pudo cargar la imagen'>
                   <ImageOff size={20} aria-hidden='true' />

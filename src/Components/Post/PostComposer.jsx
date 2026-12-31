@@ -402,6 +402,7 @@ export default function PostComposer({
             name={currentUser?.nombre || 'Usuario'}
             avatarUrl={currentUser?.avatar_url}
             size='md'
+            priority
           />
         </div>
 
