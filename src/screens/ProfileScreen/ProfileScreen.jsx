@@ -854,14 +854,6 @@ export default function ProfileScreen() {
                   <div className='profile-hero__identity'>
                     <div className='profile-hero__name-row'>
                       <h1 className='profile-hero__name'>{profile.nombre}</h1>
-                      {!isOwnRoute && followsMe && !isFollowing && (
-                        <span className='profile-relation-badge'>Te sigue</span>
-                      )}
-                      {!isOwnRoute && followsMe && isFollowing && (
-                        <span className='profile-relation-badge profile-relation-badge--mutual'>
-                          Amigos mutuos
-                        </span>
-                      )}
                     </div>
 
                     {profile.username && (
@@ -923,15 +915,25 @@ export default function ProfileScreen() {
                             className={`profile-follow-btn${isFollowing ? ' profile-follow-btn--following' : ''}${isFollowing && followsMe ? ' profile-follow-btn--mutual' : ''}`}
                             onClick={handleToggleFollow}
                             disabled={followBusy}
-                            title={isFollowing ? 'Dejar de seguir' : 'Seguir'}
+                            title={
+                              isFollowing
+                                ? 'Dejar de seguir'
+                                : followsMe
+                                  ? 'Seguir también'
+                                  : 'Seguir'
+                            }
                           >
                             {isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
                             <span>
                               {followBusy
                                 ? 'Actualizando...'
-                                : isFollowing
-                                  ? (followsMe ? 'Amigos' : 'Siguiendo')
-                                  : 'Seguir'}
+                                : isFollowing && followsMe
+                                  ? 'Amigos'
+                                  : isFollowing
+                                    ? 'Siguiendo'
+                                    : followsMe
+                                      ? 'Te sigue'
+                                      : 'Seguir'}
                             </span>
                           </button>
 
