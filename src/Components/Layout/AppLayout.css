@@ -59,7 +59,8 @@
 }
 
 .app-route-stage {
-  animation: crystalPageEnter 180ms var(--ease-crystal, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  /* backwards evita que transform permanezca aplicado al finalizar y rompa position: fixed en hijos */
+  animation: crystalPageEnter var(--duration-reveal, 280ms) var(--ease-crystal, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 @keyframes crystalPageEnter {
@@ -69,7 +70,7 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -191,6 +192,8 @@
     max-height: 300px;
     overflow-y: auto;
     z-index: 40;
+    transform-origin: top center;
+    animation: crystalExpandFromTop var(--duration-normal, 220ms) var(--ease-crystal, ease-out) backwards;
   }
 
   .desktop-topbar__results-empty {
@@ -203,15 +206,23 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    min-height: 44px;
     padding: 8px 10px;
     border-radius: 11px;
     text-decoration: none;
     color: var(--text);
-    transition: background-color 0.14s ease;
+    transition:
+      background-color var(--duration-micro, 140ms) ease,
+      transform var(--duration-micro, 140ms) var(--ease-crystal, ease);
+    animation: crystalStageFade var(--duration-fast, 180ms) var(--ease-crystal, ease-out) 35ms backwards;
   }
 
   .desktop-topbar__result-item:hover {
     background: var(--crystal-surface-hover);
+  }
+
+  .desktop-topbar__result-item:active {
+    transform: scale(0.985);
   }
 
   .desktop-topbar__result-meta {
@@ -436,6 +447,16 @@
   color: var(--primary-soft);
 }
 
+.mobile-header__menu--open svg {
+  animation: crystalIconCrossfade var(--duration-fast, 180ms) var(--ease-crystal, ease-out);
+}
+
+.mobile-header__notif:active,
+.mobile-header__create:active,
+.mobile-header__menu:active {
+  transform: scale(0.92);
+}
+
 .app-layout__main {
   width: 100%;
   padding: calc(var(--mobile-header-height) + env(safe-area-inset-top) + 16px) 12px calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 20px);
@@ -493,7 +514,7 @@
   overflow: hidden;
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1120px) {
   .app-layout__container--feed {
     max-width: 984px;
   }
@@ -549,6 +570,8 @@
   flex-direction: column;
   gap: 2px;
   z-index: 30;
+  transform-origin: top right;
+  animation: crystalExpandFromCorner var(--duration-normal, 220ms) var(--ease-crystal, ease-out) backwards;
 }
 
 .mobile-menu-dropdown__item {
@@ -656,6 +679,76 @@
 .mobile-nav__link--active {
   color: var(--primary-soft);
   font-weight: 600;
+}
+
+.mobile-nav__link:active {
+  transform: scale(0.93);
+}
+
+.mobile-nav__link--active .mobile-nav__icon-wrap svg {
+  animation: crystalIconCrossfade var(--duration-fast, 180ms) var(--ease-crystal, ease-out);
+}
+
+.mobile-header__badge,
+.mobile-nav__badge {
+  animation: crystalBadgeSpring 300ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards;
+}
+
+@keyframes crystalExpandFromTop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scaleY(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes crystalExpandFromCorner {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes crystalStageFade {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes crystalIconCrossfade {
+  from {
+    opacity: 0.45;
+    filter: blur(1.4px);
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+
+@keyframes crystalBadgeSpring {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 /* Estados vacios compartidos por las pantallas de LOOP */

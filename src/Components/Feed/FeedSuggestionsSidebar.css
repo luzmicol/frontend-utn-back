@@ -2,18 +2,19 @@
   display: none;
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1120px) {
   .feed-suggestions {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    width: 292px;
-    position: fixed;
+    width: 100%;
+    position: sticky;
     top: calc(var(--desktop-topbar-height, 64px) + 24px);
-    right: max(24px, calc((100vw - var(--sidebar-width) - 984px) / 2));
+    align-self: start;
     max-height: calc(100dvh - var(--desktop-topbar-height, 64px) - 40px);
     overflow-y: auto;
-    z-index: 10;
+    overscroll-behavior: contain;
+    z-index: 2;
   }
 
   .feed-suggestions__card {
@@ -84,6 +85,18 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    animation: suggestionsReveal var(--duration-reveal, 280ms) var(--ease-crystal, ease-out) backwards;
+  }
+
+  @keyframes suggestionsReveal {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 
   .feed-suggestions__item {
@@ -131,13 +144,18 @@
     background: var(--crystal-surface-subtle, transparent);
     color: var(--primary-soft);
     border-radius: var(--radius-pill);
-    padding: 5px 13px;
+    min-height: 32px;
+    padding: 6px 14px;
     font-size: 0.76rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
-    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    transition:
+      background var(--duration-fast, 180ms) var(--ease-crystal, ease),
+      color var(--duration-fast, 180ms) ease,
+      border-color var(--duration-fast, 180ms) ease,
+      transform var(--duration-micro, 140ms) var(--ease-crystal, ease);
   }
 
   .feed-suggestions__btn:hover:not(:disabled) {
@@ -148,7 +166,7 @@
   }
 
   .feed-suggestions__btn:active:not(:disabled) {
-    transform: translateY(0) scale(0.96);
+    transform: translateY(0) scale(0.95);
   }
 
   .feed-suggestions__btn--done {
@@ -156,6 +174,19 @@
     background-color: var(--surface-elevated);
     color: var(--text-muted);
     cursor: default;
+    animation: suggestionsConfirmPulse 240ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+
+  @keyframes suggestionsConfirmPulse {
+    0% {
+      transform: scale(0.94);
+    }
+    55% {
+      transform: scale(1.05);
+    }
+    100% {
+      transform: scale(1);
+    }
   }
 
   .feed-suggestions__btn:disabled {

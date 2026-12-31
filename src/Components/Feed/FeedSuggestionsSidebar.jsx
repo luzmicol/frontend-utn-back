@@ -12,7 +12,7 @@ import Avatar from '../UI/Avatar'
 import './FeedSuggestionsSidebar.css'
 
 const MAX_SUGGESTIONS = 3
-const DESKTOP_MEDIA_QUERY = '(min-width: 1200px)'
+const DESKTOP_MEDIA_QUERY = '(min-width: 1120px)'
 const EXPLORE_USERS_KEY = 'explore:users'
 const COMMUNITIES_ALL_KEY = 'communities:all'
 const COMMUNITIES_ME_KEY = 'communities:me'

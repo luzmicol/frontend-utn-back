@@ -63,16 +63,37 @@
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 0.25rem;
+  animation: reportModalStage var(--duration-fast, 180ms) var(--ease-crystal, ease-out) 55ms backwards;
+}
+
+@keyframes reportModalStage {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .report-modal-btn {
-  padding: 0.45rem 0.85rem;
-  border-radius: 8px;
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border, #27272a);
   background: transparent;
   color: var(--text, #f4f4f5);
   cursor: pointer;
   font-size: 0.875rem;
+  transition:
+    background-color var(--duration-micro, 140ms) ease,
+    border-color var(--duration-micro, 140ms) ease,
+    transform var(--duration-micro, 140ms) var(--ease-crystal, ease);
+}
+
+.report-modal-btn:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .report-modal-btn--primary {

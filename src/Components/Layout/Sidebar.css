@@ -113,6 +113,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    min-height: 44px;
     padding: 10px 16px;
     border: 1px solid transparent;
     border-radius: var(--radius-pill);
@@ -122,9 +123,9 @@
     font-weight: 500;
     transition:
       background-color var(--duration-normal, 220ms) var(--ease-crystal, ease),
-      color var(--duration-fast, 150ms) ease,
+      color var(--duration-fast, 180ms) ease,
       border-color var(--duration-normal, 220ms) ease,
-      transform var(--duration-fast, 150ms) var(--ease-crystal, ease),
+      transform var(--duration-micro, 140ms) var(--ease-crystal, ease),
       box-shadow var(--duration-normal, 220ms) ease;
   }
 
@@ -156,6 +157,23 @@
     font-weight: 600;
   }
 
+  .sidebar__link--active .sidebar__icon {
+    animation: sidebarIconCrossfade var(--duration-fast, 180ms) var(--ease-crystal, ease-out);
+  }
+
+  @keyframes sidebarIconCrossfade {
+    from {
+      opacity: 0.45;
+      filter: blur(1.4px);
+      transform: scale(0.9);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0);
+      transform: scale(1);
+    }
+  }
+
   :root[data-theme='light'] .sidebar__link:hover {
     background-color: rgba(122, 86, 228, 0.06);
   }
@@ -179,6 +197,18 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    animation: sidebarBadgeSpring 300ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards;
+  }
+
+  @keyframes sidebarBadgeSpring {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 
   .sidebar__cta {

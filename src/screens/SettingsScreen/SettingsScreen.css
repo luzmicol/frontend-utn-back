@@ -92,6 +92,43 @@
   box-shadow: var(--crystal-highlight, none);
 }
 
+.theme-option:active {
+  transform: scale(0.99);
+}
+
+.theme-option--selected .theme-option__icon svg {
+  animation: themeIconCrossfade var(--duration-fast, 180ms) var(--ease-crystal, ease-out);
+}
+
+.theme-option__check--active {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  animation: themeCheckSpring 280ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+@keyframes themeIconCrossfade {
+  from {
+    opacity: 0.45;
+    filter: blur(1.4px);
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+
+@keyframes themeCheckSpring {
+  from {
+    transform: scale(0.7);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
 .theme-option__icon {
   width: 40px;
   height: 40px;
@@ -147,10 +184,4 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.theme-option__check--active {
-  background-color: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
 }

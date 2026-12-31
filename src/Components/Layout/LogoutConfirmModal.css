@@ -99,15 +99,36 @@
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+  animation: logoutModalStage var(--duration-fast, 180ms) var(--ease-crystal, ease-out) 55ms backwards;
+}
+
+@keyframes logoutModalStage {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .logout-modal__btn {
+  min-height: 38px;
   padding: 9px 16px;
   border-radius: var(--radius-pill);
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
+  transition:
+    background-color var(--duration-micro, 140ms) ease,
+    color var(--duration-micro, 140ms) ease,
+    transform var(--duration-micro, 140ms) var(--ease-crystal, ease);
+}
+
+.logout-modal__btn:active {
+  transform: scale(0.96);
 }
 
 .logout-modal__btn--ghost {

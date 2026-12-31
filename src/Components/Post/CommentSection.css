@@ -4,6 +4,19 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  transform-origin: top center;
+  animation: crystalExpandSection var(--duration-normal, 220ms) var(--ease-crystal, ease-out) backwards;
+}
+
+@keyframes crystalExpandSection {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scaleY(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .comment-section__status {
