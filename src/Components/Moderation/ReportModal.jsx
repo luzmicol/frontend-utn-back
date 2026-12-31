@@ -3,23 +3,22 @@ import { createReport } from '../../services/moderationService'
 import './ReportModal.css'
 
 const REASONS = [
-  { value: 'spam', label: 'Spam o autopromoción abusiva' },
-  { value: 'harassment', label: 'Acoso u hostigamiento' },
-  { value: 'bullying', label: 'Bullying o intimidación' },
-  { value: 'discrimination', label: 'Discriminación' },
-  { value: 'hate_speech', label: 'Discurso de odio' },
-  { value: 'impersonation', label: 'Suplantación de identidad' },
-  { value: 'threats', label: 'Amenazas' },
-  { value: 'nsfw', label: 'Contenido sexual inapropiado' },
-  { value: 'violence', label: 'Contenido violento' },
-  { value: 'scam', label: 'Estafas o fraude' },
-  { value: 'misleading_ads', label: 'Publicidad engañosa' },
-  { value: 'doxxing', label: 'Exposición de información personal' },
-  { value: 'illegal_content', label: 'Contenido ilegal' },
-  { value: 'fake_account', label: 'Cuenta falsa' },
-  { value: 'misinformation', label: 'Desinformación' },
+  { value: 'spam', label: 'Spam o contenido engañoso' },
+  { value: 'harassment', label: 'Acoso o intimidación' },
+  { value: 'hate_speech', label: 'Odio o discriminación' },
+  { value: 'nsfw', label: 'Contenido sexual o inapropiado' },
+  { value: 'violence', label: 'Violencia o contenido peligroso' },
+  { value: 'impersonation', label: 'Suplantación de identidad o fraude' },
   { value: 'other', label: 'Otro motivo' }
 ]
+
+const RESOURCE_LABELS = {
+  post: 'publicación',
+  comment: 'comentario',
+  user: 'perfil',
+  community: 'comunidad',
+  message: 'mensaje'
+}
 
 export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
   const [motivo, setMotivo] = useState('spam')
@@ -46,10 +45,10 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
   return (
     <div className='report-modal-backdrop' role='dialog' aria-modal='true' aria-label='Reportar contenido' onClick={onClose}>
       <div className='report-modal-card' onClick={(e) => e.stopPropagation()}>
-        <h3>Reportar {tipoRecurso}</h3>
+        <h3>Reportar {RESOURCE_LABELS[tipoRecurso] || 'contenido'}</h3>
         {sent ? (
           <div>
-            <p className='report-modal-muted'>Gracias. Tu reporte fue registrado en Trust &amp; Safety y será revisado por el equipo.</p>
+            <p className='report-modal-muted'>Gracias. Tu denuncia fue enviada y será revisada por el equipo de moderación.</p>
             <div className='report-modal-actions'>
               <button type='button' className='report-modal-btn report-modal-btn--primary' onClick={onClose}>Cerrar</button>
             </div>

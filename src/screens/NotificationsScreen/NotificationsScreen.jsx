@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bell, CheckCheck, RefreshCw, Trash2 } from 'lucide-react'
+import { Bell, CheckCheck, RefreshCw, Shield, Trash2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
 import {
@@ -189,6 +189,15 @@ export default function NotificationsScreen() {
         ? notification.fk_id_conversacion._id
         : notification.fk_id_conversacion
 
+    if (String(notification.tipo || '').startsWith('moderation_')) {
+      if (notification.url_destino) {
+        navigate(notification.url_destino)
+      } else if (notification.fk_id_reporte) {
+        navigate(`/moderation?report=${notification.fk_id_reporte}`)
+      }
+      return
+    }
+
     if (notification.tipo === 'follow') {
       if (actorId) {
         navigate(`/users/${actorId}`)
@@ -338,6 +347,7 @@ export default function NotificationsScreen() {
         <>
           <ul className='notifications-list'>
             {notifications.map((notif) => {
+              const isModerationNotif = String(notif.tipo || '').startsWith('moderation_')
               const actor = notif.fk_id_emisor
               const actorId =
                 actor && typeof actor === 'object' ? actor._id : actor || null
@@ -347,7 +357,43 @@ export default function NotificationsScreen() {
                   : `/users/${actorId}`
                 : null
               const actorName = actor?.nombre || 'Usuario'
-              const actionText = TYPE_TEXT[notif.tipo] || 'interactuo contigo'
+              const actionText = TYPE_TEXT[notif.tipo] || 'interactuó contigo'
+
+              if (isModerationNotif) {
+                return (
+                  <li
+                    key={notif._id}
+                    className={`notification-item${!notif.leida ? ' notification-item--unread' : ''}`}
+                    onClick={() => handleOpenNotification(notif)}
+                  >
+                    <span className='loop-empty__icon' style={{ width: 38, height: 38, borderRadius: '50%', flexShrink: 0 }} aria-hidden='true'>
+                      <Shield size={18} />
+                    </span>
+                    <div className='notification-item__body'>
+                      <p className='notification-item__text'>
+                        <strong>{notif.titulo || 'Moderación de LOOP'}</strong>
+                        {notif.mensaje ? ` — ${notif.mensaje}` : ''}
+                      </p>
+                      <time className='notification-item__time'>
+                        {formatRelativeDate(notif.fecha_creacion)}
+                      </time>
+                    </div>
+                    <div className='notification-item__right'>
+                      {!notif.leida && <span className='notification-item__dot' aria-label='Sin leer' />}
+                      <button
+                        type='button'
+                        className='notification-item__delete'
+                        onClick={(event) => handleDelete(event, notif)}
+                        disabled={deletingId === notif._id}
+                        aria-label='Eliminar notificación'
+                        title='Eliminar'
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </li>
+                )
+              }
 
               return (
                 <li

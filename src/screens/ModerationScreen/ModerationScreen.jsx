@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Shield,
   LayoutDashboard,
@@ -17,6 +18,7 @@ import {
   Download,
   Search,
   ChevronRight,
+  ExternalLink,
   Zap,
   Clock,
   CheckCircle2,
@@ -70,6 +72,33 @@ const NAV_MODULES = [
   { id: 'policies', label: 'Políticas', icon: BookOpen, perm: 'view_policies' }
 ]
 
+const RESOURCE_LABELS = {
+  post: 'Publicación',
+  comment: 'Comentario',
+  user: 'Perfil',
+  community: 'Comunidad',
+  message: 'Mensaje'
+}
+
+const REASON_LABELS = {
+  spam: 'Spam o contenido engañoso',
+  harassment: 'Acoso o intimidación',
+  bullying: 'Acoso o intimidación',
+  hate_speech: 'Odio o discriminación',
+  discrimination: 'Odio o discriminación',
+  nsfw: 'Contenido sexual o inapropiado',
+  violence: 'Violencia o contenido peligroso',
+  threats: 'Violencia o contenido peligroso',
+  impersonation: 'Suplantación de identidad o fraude',
+  scam: 'Suplantación de identidad o fraude',
+  fake_account: 'Suplantación de identidad o fraude',
+  misleading_ads: 'Spam o contenido engañoso',
+  doxxing: 'Exposición de información personal',
+  illegal_content: 'Contenido ilegal',
+  misinformation: 'Desinformación',
+  other: 'Otro motivo'
+}
+
 const STATUS_LABELS = {
   new: 'Nueva',
   pending: 'Pendiente',
@@ -94,8 +123,10 @@ const RESTRICTION_OPTIONS = [
 
 export default function ModerationScreen() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
+  const deepLinkedReportId = searchParams.get('report')
   const [trustCtx, setTrustCtx] = useState(null)
-  const [activeTab, setActiveTab] = useState('dashboard')
+  const [activeTab, setActiveTab] = useState(() => (deepLinkedReportId ? 'reports' : 'dashboard'))
   const [period, setPeriod] = useState('30d')
   const [chartGranularity, setChartGranularity] = useState('day')
   const [globalQuery, setGlobalQuery] = useState('')
@@ -209,6 +240,20 @@ export default function ModerationScreen() {
     })
     return () => { cancelled = true }
   }, [loadTabData])
+
+  useEffect(() => {
+    if (!deepLinkedReportId || !trustCtx || !hasPerm('view_reports')) return
+    let cancelled = false
+    getTrustReportDetail(deepLinkedReportId)
+      .then((detail) => {
+        if (!cancelled) {
+          setActiveTab('reports')
+          setSelectedReportDetail(detail)
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [deepLinkedReportId, trustCtx, hasPerm])
 
   function handleGlobalSearch(e) {
     e.preventDefault()
@@ -741,68 +786,160 @@ export default function ModerationScreen() {
                     <li key={rep._id} className='ts-item'>
                       <div>
                         <span className='ts-badge'>{STATUS_LABELS[rep.estado] || rep.estado}</span>{' '}
-                        <span className={`ts-badge${rep.gravedad === 'critical' ? ' ts-badge--critical' : ''}`}>{rep.gravedad || 'medium'}</span>{' '}
-                        <strong>{rep.tipo_recurso}</strong> · <em>{rep.motivo}</em>
-                        <p className='ts-muted'>Denunciante: @{rep.fk_id_denunciante?.username || 'usuario'} · {new Date(rep.fecha_creacion).toLocaleString()}</p>
+                        <strong>{RESOURCE_LABELS[rep.tipo_recurso] || rep.tipo_recurso}</strong> ·{' '}
+                        <span>{REASON_LABELS[rep.motivo] || rep.motivo}</span>
+                        <p className='ts-muted'>
+                          {rep.fk_id_usuario_denunciado?.username
+                            ? `Denunciado: @${rep.fk_id_usuario_denunciado.username} · `
+                            : ''}
+                          Denunciante: @{rep.fk_id_denunciante?.username || 'usuario'} ·{' '}
+                          {new Date(rep.fecha_creacion).toLocaleString('es-AR')}
+                        </p>
                       </div>
-                      <button type='button' className='ts-btn' onClick={() => handleOpenReport(rep._id)}>Abrir expediente</button>
+                      <button type='button' className='ts-btn' onClick={() => handleOpenReport(rep._id)}>Revisar</button>
                     </li>
                   ))}
                 </ul>
               )}
 
-              {selectedReportDetail && (
+              {selectedReportDetail && (() => {
+                const rep = selectedReportDetail.report
+                const snap = selectedReportDetail.target_snapshot
+                const resourceLabel = RESOURCE_LABELS[rep.tipo_recurso] || 'Contenido'
+                const reasonLabel = REASON_LABELS[rep.motivo] || rep.motivo
+                const reportedUser = rep.fk_id_usuario_denunciado || snap?.fk_id_usuario || null
+                const openTargetPath =
+                  rep.tipo_recurso === 'post'
+                    ? `/posts/${rep.recurso_id}`
+                    : rep.tipo_recurso === 'user'
+                      ? `/users/${rep.recurso_id}`
+                      : rep.tipo_recurso === 'community'
+                        ? `/communities/${rep.recurso_id}`
+                        : rep.tipo_recurso === 'comment' && snap?.fk_id_publicacion
+                          ? `/posts/${snap.fk_id_publicacion}`
+                          : null
+                const openTargetLabel =
+                  rep.tipo_recurso === 'post'
+                    ? 'Abrir publicación'
+                    : rep.tipo_recurso === 'user'
+                      ? 'Abrir perfil'
+                      : rep.tipo_recurso === 'community'
+                        ? 'Abrir comunidad'
+                        : rep.tipo_recurso === 'comment'
+                          ? 'Abrir publicación del comentario'
+                          : null
+                const previewImage = snap?.imagen_url || (Array.isArray(snap?.imagenes) && snap.imagenes[0]?.url) || ''
+
+                return (
                 <div className='ts-detail-box'>
-                  <h3>Expediente de denuncia #{selectedReportDetail.report._id.slice(-6)}</h3>
-                  <p className='ts-muted'>
-                    Recurso: <code>{selectedReportDetail.report.tipo_recurso}:{selectedReportDetail.report.recurso_id}</code> ·
-                    Relacionadas: {selectedReportDetail.related_reports.length} · Sanciones: {selectedReportDetail.related_sanctions.length}
-                  </p>
-                  {selectedReportDetail.target_snapshot && (
-                    <p className='ts-muted'>
-                      Snapshot: {selectedReportDetail.target_snapshot.contenido || selectedReportDetail.target_snapshot.nombre || selectedReportDetail.target_snapshot.reason || 'Recurso disponible'}
-                    </p>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                    <h3 style={{ margin: 0 }}>
+                      Denuncia de {resourceLabel.toLowerCase()} · {STATUS_LABELS[rep.estado] || rep.estado}
+                    </h3>
+                    {openTargetPath && openTargetLabel && (
+                      <Link
+                        to={openTargetPath}
+                        state={
+                          rep.tipo_recurso === 'comment'
+                            ? { highlightCommentId: String(rep.recurso_id), fromModerationReport: rep._id }
+                            : { fromModerationReport: rep._id }
+                        }
+                        className='ts-btn ts-btn--primary'
+                        style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                      >
+                        <ExternalLink size={14} />
+                        <span>{openTargetLabel}</span>
+                      </Link>
+                    )}
+                  </div>
+
+                  {snap ? (
+                    <div style={{ padding: '12px', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)' }}>
+                      <p style={{ margin: '0 0 6px', fontSize: '0.88rem', color: 'var(--text)' }}>
+                        {snap.contenido || snap.nombre || snap.bio || snap.reason || 'Contenido disponible para inspección.'}
+                      </p>
+                      {previewImage && (
+                        <img
+                          src={previewImage}
+                          alt='Vista previa del contenido denunciado'
+                          style={{ maxWidth: '100%', maxHeight: '220px', borderRadius: '10px', objectFit: 'cover', display: 'block', marginTop: '8px' }}
+                        />
+                      )}
+                      {snap.activo === false && (
+                        <p className='ts-muted' style={{ margin: '6px 0 0' }}>
+                          Estado del contenido: oculto por moderación.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className='ts-muted'>El contenido original ya no está disponible o fue eliminado.</p>
                   )}
+
+                  <div className='ts-muted' style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.86rem' }}>
+                    <span><strong>Motivo:</strong> {reasonLabel}</span>
+                    {reportedUser && (
+                      <span>
+                        <strong>Usuario denunciado:</strong>{' '}
+                        <Link to={`/users/${reportedUser._id}`} style={{ color: 'var(--primary-soft)' }}>
+                          {reportedUser.nombre || 'Usuario'}{reportedUser.username ? ` (@${reportedUser.username})` : ''}
+                        </Link>
+                      </span>
+                    )}
+                    <span>
+                      <strong>Denunciante:</strong>{' '}
+                      {rep.fk_id_denunciante?._id ? (
+                        <Link to={`/users/${rep.fk_id_denunciante._id}`} style={{ color: 'var(--primary-soft)' }}>
+                          {rep.fk_id_denunciante.nombre || 'Usuario'}{rep.fk_id_denunciante.username ? ` (@${rep.fk_id_denunciante.username})` : ''}
+                        </Link>
+                      ) : 'Usuario'}
+                    </span>
+                    {rep.descripcion && (
+                      <span><strong>Descripción:</strong> {rep.descripcion}</span>
+                    )}
+                    <span><strong>Recibida:</strong> {new Date(rep.fecha_creacion).toLocaleString('es-AR')}</span>
+                  </div>
+
                   <textarea
                     className='ts-textarea'
                     rows={2}
-                    placeholder='Nota de resolución o motivo...'
+                    placeholder='Nota de resolución o motivo (opcional)...'
                     value={reportNote}
                     onChange={(e) => setReportNote(e.target.value)}
                   />
                   <div className='ts-actions'>
-                    <button type='button' className='ts-btn' onClick={() => handleUpdateReport(selectedReportDetail.report._id, 'reviewing')}>En revisión</button>
-                    {hasPerm('escalate_reports') && (
-                      <button type='button' className='ts-btn' onClick={() => handleUpdateReport(selectedReportDetail.report._id, 'escalated')}>Escalar</button>
-                    )}
-                    <button type='button' className='ts-btn ts-btn--primary' onClick={() => handleUpdateReport(selectedReportDetail.report._id, 'resolved')}>Resolver</button>
-                    <button type='button' className='ts-btn' onClick={() => handleUpdateReport(selectedReportDetail.report._id, 'dismissed')}>Rechazar</button>
-                    {hasPerm('merge_reports') && selectedReportDetail.related_reports.length > 0 && (
-                      <button type='button' className='ts-btn' onClick={() => handleMergeDuplicates(selectedReportDetail.report._id, selectedReportDetail.related_reports)}>
-                        <GitMerge size={14} /> Fusionar duplicados ({selectedReportDetail.related_reports.length})
-                      </button>
-                    )}
-                    {(selectedReportDetail.report.tipo_recurso === 'post' || selectedReportDetail.report.tipo_recurso === 'comment') && (
+                    <button type='button' className='ts-btn' onClick={() => handleUpdateReport(rep._id, 'reviewing')}>Poner en revisión</button>
+                    {(rep.tipo_recurso === 'post' || rep.tipo_recurso === 'comment') && (
                       <>
-                        <button type='button' className='ts-btn ts-btn--danger' onClick={() => handleContentAction(selectedReportDetail.report.tipo_recurso, selectedReportDetail.report.recurso_id, 'hide')}>
-                          <FileWarning size={14} /> Ocultar contenido
+                        <button type='button' className='ts-btn ts-btn--danger' onClick={() => handleContentAction(rep.tipo_recurso, rep.recurso_id, 'hide')}>
+                          <FileWarning size={14} /> Retirar contenido
                         </button>
                         {hasPerm('restore_content') && (
-                          <button type='button' className='ts-btn' onClick={() => handleContentAction(selectedReportDetail.report.tipo_recurso, selectedReportDetail.report.recurso_id, 'restore')}>
+                          <button type='button' className='ts-btn' onClick={() => handleContentAction(rep.tipo_recurso, rep.recurso_id, 'restore')}>
                             Restaurar contenido
                           </button>
                         )}
                       </>
                     )}
-                    {selectedReportDetail.report.tipo_recurso === 'post' && (
+                    <button type='button' className='ts-btn ts-btn--primary' onClick={() => handleUpdateReport(rep._id, 'resolved')}>Resolver</button>
+                    <button type='button' className='ts-btn' onClick={() => handleUpdateReport(rep._id, 'dismissed')}>Cerrar sin medidas</button>
+                    {hasPerm('escalate_reports') && (
+                      <button type='button' className='ts-btn' onClick={() => handleUpdateReport(rep._id, 'escalated')}>Escalar</button>
+                    )}
+                    {hasPerm('merge_reports') && selectedReportDetail.related_reports.length > 0 && (
+                      <button type='button' className='ts-btn' onClick={() => handleMergeDuplicates(rep._id, selectedReportDetail.related_reports)}>
+                        <GitMerge size={14} /> Fusionar duplicados ({selectedReportDetail.related_reports.length})
+                      </button>
+                    )}
+                    {rep.tipo_recurso === 'post' && (
                       <>
-                        <button type='button' className='ts-btn' onClick={() => handleContentAction('post', selectedReportDetail.report.recurso_id, 'mark_sensitive')}>Marcar sensible</button>
-                        <button type='button' className='ts-btn' onClick={() => handleContentAction('post', selectedReportDetail.report.recurso_id, 'lock_comments')}>Bloquear comentarios</button>
+                        <button type='button' className='ts-btn' onClick={() => handleContentAction('post', rep.recurso_id, 'mark_sensitive')}>Marcar sensible</button>
+                        <button type='button' className='ts-btn' onClick={() => handleContentAction('post', rep.recurso_id, 'lock_comments')}>Bloquear comentarios</button>
                       </>
                     )}
                   </div>
                 </div>
-              )}
+                )
+              })()}
             </div>
           )}
 
