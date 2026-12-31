@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Bell, BellOff, Check, CheckCheck, ChevronDown, Copy, Flag, Forward, Info, MoreVertical, Reply, Send, ShieldBan, Trash2, User, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -1770,7 +1771,7 @@ export default function ConversationView({
         </>
       )}
 
-      {confirmAction && (
+      {confirmAction && createPortal(
         <div
           className='report-modal-backdrop'
           role='dialog'
@@ -1801,7 +1802,7 @@ export default function ConversationView({
               <button
                 type='button'
                 className='report-modal-btn report-modal-btn--primary'
-                style={{ background: 'var(--error, #ef4444)' }}
+                style={{ background: 'var(--error, #ef4444)', borderColor: 'var(--error, #ef4444)' }}
                 disabled={actionBusy}
                 onClick={confirmAction === 'block' ? handleConfirmBlockUser : handleConfirmDeleteConversation}
               >
@@ -1813,7 +1814,8 @@ export default function ConversationView({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {reportTarget && (

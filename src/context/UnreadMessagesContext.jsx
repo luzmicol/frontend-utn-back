@@ -4,7 +4,9 @@ import { useSocket } from './SocketContext'
 import { getUnreadMessagesCount } from '../services/conversationService'
 
 const UnreadMessagesContext = createContext(null)
-const POLL_INTERVAL_MS = 15000
+const POLL_INTERVAL_MS = 30000
+const VISIBILITY_COOLDOWN_MS = 10000
+const SOCKET_REFRESH_DEBOUNCE_MS = 300
 
 export function UnreadMessagesProvider({ children }) {
   const { user } = useAuth()
@@ -12,6 +14,7 @@ export function UnreadMessagesProvider({ children }) {
   const userId = user?._id || null
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0)
   const inFlightRef = useRef(false)
+  const lastFetchedAtRef = useRef(0)
 
   const refreshUnreadMessagesCount = useCallback(async () => {
     if (!userId) {
@@ -22,6 +25,7 @@ export function UnreadMessagesProvider({ children }) {
     inFlightRef.current = true
     try {
       const res = await getUnreadMessagesCount()
+      lastFetchedAtRef.current = Date.now()
       setUnreadMessagesCount(res.data?.unread_count ?? 0)
     } catch {
       // Silencioso en polling
@@ -32,12 +36,17 @@ export function UnreadMessagesProvider({ children }) {
 
   useEffect(() => {
     if (!userId || !socket || !isConnected) return
+    let debounceTimer = null
     const handleConversationUpdated = (payload) => {
       if (payload?.sender_id && String(payload.sender_id) === String(userId)) return
-      refreshUnreadMessagesCount()
+      if (debounceTimer) clearTimeout(debounceTimer)
+      debounceTimer = setTimeout(() => {
+        refreshUnreadMessagesCount()
+      }, SOCKET_REFRESH_DEBOUNCE_MS)
     }
     socket.on('conversation:updated', handleConversationUpdated)
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer)
       socket.off('conversation:updated', handleConversationUpdated)
     }
   }, [userId, socket, isConnected, refreshUnreadMessagesCount])
@@ -52,6 +61,7 @@ export function UnreadMessagesProvider({ children }) {
       inFlightRef.current = true
       try {
         const res = await getUnreadMessagesCount()
+        lastFetchedAtRef.current = Date.now()
         if (isMounted) {
           setUnreadMessagesCount(res.data?.unread_count ?? 0)
         }
@@ -73,7 +83,10 @@ export function UnreadMessagesProvider({ children }) {
         }, POLL_INTERVAL_MS)
 
     function handleVisibilityChange() {
-      if (document.visibilityState === 'visible') {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastFetchedAtRef.current >= VISIBILITY_COOLDOWN_MS
+      ) {
         pollUnread()
       }
     }

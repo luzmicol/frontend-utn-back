@@ -117,7 +117,10 @@
 
 .comment-form__input {
   width: 100%;
-  resize: vertical;
+  resize: none;
+  overflow-y: hidden;
+  min-height: 44px;
+  max-height: 160px;
   background-color: var(--crystal-input-bg, var(--surface-elevated));
   color: var(--text);
   border: 1px solid var(--crystal-border, var(--border));

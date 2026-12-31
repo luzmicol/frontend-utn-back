@@ -15,7 +15,9 @@ import ConversationView from '../../Components/Messages/ConversationView'
 import CreateGroupModal from '../../Components/Messages/CreateGroupModal'
 import './MessagesScreen.css'
 
-const INBOX_POLL_MS = 10000
+const INBOX_FALLBACK_POLL_MS = 30000
+const INBOX_VISIBILITY_COOLDOWN_MS = 10000
+const SOCKET_UPDATE_DEBOUNCE_MS = 300
 const CONVERSATIONS_CACHE_KEY = 'messages:conversations'
 
 function formatConversationTimestamp(dateString) {
@@ -107,9 +109,11 @@ export default function MessagesScreen() {
   const [showCreateGroup, setShowCreateGroup] = useState(false)
 
   const inboxInFlightRef = useRef(false)
+  const lastInboxFetchRef = useRef(0)
 
   useEffect(() => {
     let isMounted = true
+    let socketDebounceTimer = null
 
     async function fetchInbox(silent, force = false) {
       if (inboxInFlightRef.current) return
@@ -124,6 +128,7 @@ export default function MessagesScreen() {
           },
           { force }
         )
+        lastInboxFetchRef.current = Date.now()
         if (isMounted) {
           setConversations(list)
           if (!silent) setError(null)
@@ -140,20 +145,29 @@ export default function MessagesScreen() {
 
     fetchInbox(false, false)
 
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        fetchInbox(true, true)
-      }
-    }, INBOX_POLL_MS)
+    // Solo usar polling de respaldo cuando Socket.IO no esta conectado
+    const interval = isConnected
+      ? null
+      : setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            fetchInbox(true, true)
+          }
+        }, INBOX_FALLBACK_POLL_MS)
 
     function handleVisibilityChange() {
-      if (document.visibilityState === 'visible') {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastInboxFetchRef.current >= INBOX_VISIBILITY_COOLDOWN_MS
+      ) {
         fetchInbox(true, true)
       }
     }
 
     function handleSocketConversationUpdated() {
-      fetchInbox(true, true)
+      if (socketDebounceTimer) clearTimeout(socketDebounceTimer)
+      socketDebounceTimer = setTimeout(() => {
+        fetchInbox(true, true)
+      }, SOCKET_UPDATE_DEBOUNCE_MS)
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -163,13 +177,14 @@ export default function MessagesScreen() {
 
     return () => {
       isMounted = false
-      clearInterval(interval)
+      if (interval) clearInterval(interval)
+      if (socketDebounceTimer) clearTimeout(socketDebounceTimer)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       if (socket) {
         socket.off('conversation:updated', handleSocketConversationUpdated)
       }
     }
-  }, [socket])
+  }, [socket, isConnected])
 
   // Clave estable de contactos 1:1 para evitar emitir presence:check en cada poll del inbox
   const peerIdsKey = useMemo(() => {

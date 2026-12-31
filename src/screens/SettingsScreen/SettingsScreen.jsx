@@ -261,7 +261,7 @@ export default function SettingsScreen() {
             <span>Color ambiental</span>
           </h3>
           <p className='settings-card__desc'>
-            Personalizá los reflejos cristalinos, líneas ambientales y acentos sin cambiar la estructura de LOOP.
+            Personalizá los reflejos cristalinos y las líneas ambientales.
           </p>
         </div>
 

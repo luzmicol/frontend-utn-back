@@ -13,6 +13,7 @@ import RichTextWithMentions from '../UI/RichTextWithMentions'
 import './CommentSection.css'
 
 const MAX_COMMENT_LENGTH = 1000
+const COMMENT_TEXTAREA_MAX_HEIGHT = 160
 
 function formatCommentDate(dateString) {
   if (!dateString) return ''
@@ -43,6 +44,16 @@ export default function CommentSection({ postId, onCountChange }) {
   useEffect(() => {
     onCountChangeRef.current = onCountChange
   }, [onCountChange])
+
+  // Crecimiento automatico tipo Instagram sin redimensionamiento manual
+  useEffect(() => {
+    const el = commentTextareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    const nextHeight = Math.min(el.scrollHeight, COMMENT_TEXTAREA_MAX_HEIGHT)
+    el.style.height = `${nextHeight}px`
+    el.style.overflowY = el.scrollHeight > COMMENT_TEXTAREA_MAX_HEIGHT ? 'auto' : 'hidden'
+  }, [contenido])
 
   useEffect(() => {
     let isMounted = true
@@ -219,7 +230,7 @@ export default function CommentSection({ postId, onCountChange }) {
             if (submitError) setSubmitError(null)
           }}
           maxLength={MAX_COMMENT_LENGTH}
-          rows={2}
+          rows={1}
           disabled={submitting}
         />
 

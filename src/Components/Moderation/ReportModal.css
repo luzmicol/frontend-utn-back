@@ -1,7 +1,7 @@
 .report-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: 200;
   background: rgba(6, 5, 12, 0.62);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -9,13 +9,17 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  overflow-y: auto;
   animation: reportModalBackdropIn var(--duration-fast, 175ms) var(--ease-crystal, ease-out) both;
 }
 
 .report-modal-card {
   width: 100%;
-  max-width: 430px;
-  background: var(--crystal-surface-strong, var(--surface));
+  max-width: min(430px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  background-color: var(--surface);
+  background-image: var(--crystal-surface-strong);
   backdrop-filter: var(--crystal-blur, blur(26px));
   -webkit-backdrop-filter: var(--crystal-blur, blur(26px));
   border: 1px solid var(--crystal-border-strong, var(--border));

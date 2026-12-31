@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { createReport } from '../../services/moderationService'
 import './ReportModal.css'
 
@@ -62,7 +63,7 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
     }
   }
 
-  return (
+  const modalNode = (
     <div className='report-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='report-modal-title' onClick={onClose}>
       <div className='report-modal-card' onClick={(e) => e.stopPropagation()}>
         <h3 id='report-modal-title'>Reportar {RESOURCE_LABELS[tipoRecurso] || 'contenido'}</h3>
@@ -100,4 +101,6 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode
 }
