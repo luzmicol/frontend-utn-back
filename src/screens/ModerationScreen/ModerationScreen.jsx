@@ -25,7 +25,7 @@ import {
   GitMerge
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { getModerationUsers, revokeModeratedUserSessions, deactivateModeratedUser, reactivateModeratedUser } from '../../services/moderationService'
+import { getModerationUsers, deactivateModeratedUser, reactivateModeratedUser } from '../../services/moderationService'
 import {
   getMyTrustContext,
   getTrustDashboard,
@@ -33,8 +33,6 @@ import {
   getTrustReportDetail,
   updateTrustReport,
   mergeTrustReports,
-  getUserDossier,
-  addUserNote,
   updateGranularUserRole,
   getSanctions,
   issueSanction,
@@ -139,8 +137,12 @@ export default function ModerationScreen() {
 
   const [users, setUsers] = useState([])
   const [userSearch, setUserSearch] = useState('')
-  const [selectedDossier, setSelectedDossier] = useState(null)
-  const [dossierNote, setDossierNote] = useState('')
+  const [suspendTarget, setSuspendTarget] = useState(null)
+  const [suspendDays, setSuspendDays] = useState(7)
+  const [suspendOpenedAt, setSuspendOpenedAt] = useState(0)
+  const [suspendReason, setSuspendReason] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleteReason, setDeleteReason] = useState('')
 
   const [sanctions, setSanctions] = useState([])
   const [sanctionForm, setSanctionForm] = useState({
@@ -318,25 +320,38 @@ export default function ModerationScreen() {
     }
   }
 
-  async function handleOpenDossier(userId) {
+  async function handleConfirmTempSuspend(e) {
+    e.preventDefault()
+    if (!suspendTarget || !suspendReason.trim()) return
     setError('')
     try {
-      setSelectedDossier(await getUserDossier(userId))
-      setDossierNote('')
+      await issueSanction({
+        fk_id_usuario: suspendTarget._id,
+        tipo: 'temp_suspension',
+        duracion_horas: Number(suspendDays) * 24,
+        motivo: suspendReason.trim()
+      })
+      setFeedback(`Cuenta @${suspendTarget.username || suspendTarget.nombre} suspendida por ${suspendDays} día(s).`)
+      setSuspendTarget(null)
+      setSuspendReason('')
+      await loadTabData()
     } catch (err) {
-      setError(err?.message || 'No se pudo cargar el expediente del usuario')
+      setError(err?.message || 'No se pudo suspender la cuenta')
     }
   }
 
-  async function handleAddDossierNote(userId) {
-    if (!dossierNote.trim()) return
+  async function handleConfirmDeleteUser(e) {
+    e.preventDefault()
+    if (!deleteTarget || !deleteReason.trim()) return
     setError('')
     try {
-      await addUserNote(userId, dossierNote)
-      setFeedback('Nota interna registrada en el expediente.')
-      handleOpenDossier(userId)
+      await deactivateModeratedUser(deleteTarget._id, deleteReason.trim())
+      setFeedback(`Cuenta @${deleteTarget.username || deleteTarget.nombre} eliminada correctamente.`)
+      setDeleteTarget(null)
+      setDeleteReason('')
+      await loadTabData()
     } catch (err) {
-      setError(err?.message || 'No se pudo agregar la nota')
+      setError(err?.message || 'No se pudo eliminar la cuenta')
     }
   }
 
@@ -946,70 +961,157 @@ export default function ModerationScreen() {
           {!loading && activeTab === 'users' && (
             <div className='ts-card'>
               <div className='ts-card__header'>
-                <h2 className='ts-card__title'>Expedientes de Usuarios y Roles</h2>
+                <h2 className='ts-card__title'>Usuarios</h2>
                 <input
                   className='ts-input'
                   type='search'
-                  placeholder='Buscar usuario...'
+                  placeholder='Buscar por nombre o @username...'
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                 />
               </div>
-              <ul className='ts-list'>
-                {users.map((u) => (
-                  <li key={u._id} className='ts-item'>
-                    <div>
-                      <strong>{u.nombre}</strong> (@{u.username || 'sin-username'}) · <span className='ts-badge'>{u.rol}</span>{' '}
-                      <span className={`ts-badge ${u.activo ? 'ts-badge--ok' : 'ts-badge--danger'}`}>{u.activo ? 'Activo' : 'Suspendido'}</span>
-                    </div>
-                    <div className='ts-actions'>
-                      <button type='button' className='ts-btn' onClick={() => handleOpenDossier(u._id)}>Ver expediente</button>
-                      {hasPerm('manage_roles') && String(u._id) !== String(user?._id) && (
-                        <select className='ts-select' value={u.rol || 'user'} onChange={(e) => handleRoleChange(u._id, e.target.value)} aria-label='Cambiar rol'>
-                          <option value='user'>user</option>
-                          <option value='community_moderator'>community_moderator</option>
-                          <option value='analyst'>analyst</option>
-                          <option value='junior_moderator'>junior_moderator</option>
-                          <option value='moderator'>moderator</option>
-                          <option value='admin'>admin</option>
-                        </select>
-                      )}
-                      {hasPerm('revoke_sessions') && (
-                        <button type='button' className='ts-btn' onClick={() => revokeModeratedUserSessions(u._id, 'Revocación Trust & Safety').then(() => setFeedback('Sesiones revocadas.'))}>
-                          Revocar sesiones
-                        </button>
-                      )}
-                      {hasPerm('reactivate_user') && (
-                        <button
-                          type='button'
-                          className='ts-btn ts-btn--danger'
-                          onClick={() => (u.activo ? deactivateModeratedUser(u._id, 'Desactivado desde Trust & Safety') : reactivateModeratedUser(u._id, 'Reactivado desde Trust & Safety')).then(() => loadTabData())}
-                        >
-                          {u.activo ? 'Suspender' : 'Reactivar'}
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
 
-              {selectedDossier && (
-                <div className='ts-detail-box'>
-                  <h3>Expediente de @{selectedDossier.user.username || selectedDossier.user.nombre}</h3>
-                  <div className='ts-kpi-grid'>
-                    <div className='ts-kpi'><span className='ts-kpi__top'>Denuncias recibidas</span><strong className='ts-kpi__value'>{selectedDossier.summary.reports_received}</strong></div>
-                    <div className='ts-kpi'><span className='ts-kpi__top'>Infracciones confirmadas</span><strong className='ts-kpi__value'>{selectedDossier.summary.confirmed_infractions}</strong></div>
-                    <div className='ts-kpi'><span className='ts-kpi__top'>Sanciones activas</span><strong className='ts-kpi__value'>{selectedDossier.summary.active_sanctions}</strong></div>
-                    <div className='ts-kpi'><span className='ts-kpi__top'>Bloqueos recibidos</span><strong className='ts-kpi__value'>{selectedDossier.summary.blocks_received}</strong></div>
-                    <div className='ts-kpi'><span className='ts-kpi__top'>Eventos sospechosos</span><strong className='ts-kpi__value'>{selectedDossier.summary.suspicious_events}</strong></div>
+              {users.length === 0 ? (
+                <p className='ts-muted'>No se encontraron usuarios.</p>
+              ) : (
+                <ul className='ts-list'>
+                  {users.map((u) => {
+                    const isSelf = String(u._id) === String(user?._id)
+                    const isAdminTarget = u.rol === 'admin' || u.rol === 'super_admin'
+                    const isModeratorTarget = u.rol === 'moderator'
+                    const canManageRole = hasPerm('manage_roles') && !isSelf && !isAdminTarget
+                    const canSuspendOrDelete = hasPerm('reactivate_user') && !isSelf && !isAdminTarget
+
+                    return (
+                      <li key={u._id} className='ts-item'>
+                        <div>
+                          <Link to={`/users/${u._id}`} style={{ color: 'var(--text)', textDecoration: 'none', fontWeight: 600 }}>
+                            {u.nombre}
+                          </Link>{' '}
+                          <span className='ts-muted'>@{u.username || 'sin-username'}</span>{' '}
+                          <span className='ts-badge'>
+                            {isAdminTarget ? 'Administrador' : isModeratorTarget ? 'Moderador' : 'Usuario'}
+                          </span>{' '}
+                          <span className={`ts-badge ${u.activo ? 'ts-badge--ok' : 'ts-badge--danger'}`}>
+                            {u.activo ? 'Activo' : 'Suspendido'}
+                          </span>
+                        </div>
+
+                        <div className='ts-actions'>
+                          {canManageRole && (
+                            <button
+                              type='button'
+                              className='ts-btn'
+                              onClick={() => handleRoleChange(u._id, isModeratorTarget ? 'user' : 'moderator')}
+                            >
+                              {isModeratorTarget ? 'Quitar moderador' : 'Hacer moderador'}
+                            </button>
+                          )}
+
+                          {canSuspendOrDelete && u.activo && (
+                            <button
+                              type='button'
+                              className='ts-btn'
+                              onClick={() => {
+                                setDeleteTarget(null)
+                                setSuspendTarget(u)
+                                setSuspendDays(7)
+                                setSuspendOpenedAt(Date.now())
+                                setSuspendReason('')
+                              }}
+                            >
+                              Suspender temporalmente
+                            </button>
+                          )}
+
+                          {canSuspendOrDelete && !u.activo && (
+                            <button
+                              type='button'
+                              className='ts-btn ts-btn--primary'
+                              onClick={() => reactivateModeratedUser(u._id, 'Reactivado desde moderación').then(() => { setFeedback('Cuenta reactivada.'); loadTabData() })}
+                            >
+                              Reactivar
+                            </button>
+                          )}
+
+                          {canSuspendOrDelete && u.activo && (
+                            <button
+                              type='button'
+                              className='ts-btn ts-btn--danger'
+                              onClick={() => {
+                                setSuspendTarget(null)
+                                setDeleteTarget(u)
+                                setDeleteReason('')
+                              }}
+                            >
+                              Eliminar cuenta
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+
+              {suspendTarget && (
+                <form className='ts-detail-box' onSubmit={handleConfirmTempSuspend}>
+                  <h3 style={{ margin: 0 }}>Suspender temporalmente a @{suspendTarget.username || suspendTarget.nombre}</h3>
+                  <div className='ts-actions'>
+                    {[1, 3, 7, 15, 30].map((days) => (
+                      <button
+                        key={days}
+                        type='button'
+                        className={`ts-btn${suspendDays === days ? ' ts-btn--primary' : ''}`}
+                        onClick={() => setSuspendDays(days)}
+                      >
+                        {days} {days === 1 ? 'día' : 'días'}
+                      </button>
+                    ))}
                   </div>
-                  {hasPerm('add_user_note') && (
-                    <div className='ts-actions'>
-                      <input className='ts-input' placeholder='Agregar nota interna...' value={dossierNote} onChange={(e) => setDossierNote(e.target.value)} />
-                      <button type='button' className='ts-btn ts-btn--primary' onClick={() => handleAddDossierNote(selectedDossier.user._id)}>Guardar nota</button>
-                    </div>
-                  )}
-                </div>
+                  <p className='ts-muted' style={{ margin: 0 }}>
+                    La cuenta recuperará el acceso automáticamente el{' '}
+                    <strong>
+                      {new Date((suspendOpenedAt || 0) + suspendDays * 86400000).toLocaleString('es-AR')}
+                    </strong>
+                    .
+                  </p>
+                  <textarea
+                    className='ts-textarea'
+                    rows={2}
+                    required
+                    minLength={5}
+                    placeholder='Motivo de la suspensión (obligatorio)...'
+                    value={suspendReason}
+                    onChange={(e) => setSuspendReason(e.target.value)}
+                  />
+                  <div className='ts-actions'>
+                    <button type='button' className='ts-btn' onClick={() => setSuspendTarget(null)}>Cancelar</button>
+                    <button type='submit' className='ts-btn ts-btn--primary'>Confirmar suspensión</button>
+                  </div>
+                </form>
+              )}
+
+              {deleteTarget && (
+                <form className='ts-detail-box' onSubmit={handleConfirmDeleteUser}>
+                  <h3 style={{ margin: 0 }}>Eliminar cuenta de @{deleteTarget.username || deleteTarget.nombre}</h3>
+                  <p className='ts-muted' style={{ margin: 0 }}>
+                    Esta acción desactivará la cuenta y revocará su acceso de forma inmediata. Indicá el motivo para el registro de moderación.
+                  </p>
+                  <textarea
+                    className='ts-textarea'
+                    rows={2}
+                    required
+                    minLength={5}
+                    placeholder='Motivo de la eliminación (obligatorio)...'
+                    value={deleteReason}
+                    onChange={(e) => setDeleteReason(e.target.value)}
+                  />
+                  <div className='ts-actions'>
+                    <button type='button' className='ts-btn' onClick={() => setDeleteTarget(null)}>Cancelar</button>
+                    <button type='submit' className='ts-btn ts-btn--danger'>Confirmar eliminación</button>
+                  </div>
+                </form>
               )}
             </div>
           )}
