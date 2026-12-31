@@ -22,6 +22,9 @@ const ModerationScreen = lazy(() => import('./screens/ModerationScreen/Moderatio
 const LegalScreen = lazy(() => import('./screens/LegalScreen/LegalScreen'))
 const PostDetailScreen = lazy(() => import('./screens/PostDetailScreen/PostDetailScreen'))
 const NotFoundScreen = lazy(() => import('./screens/NotFoundScreen/NotFoundScreen'))
+const ThemePreviewScreen = import.meta.env.DEV
+  ? lazy(() => import('./screens/ThemePreviewScreen/ThemePreviewScreen'))
+  : null
 
 function RouteFallback() {
   return (
@@ -61,6 +64,9 @@ const App = () => {
           <Route path='/legal/terms' element={<LegalScreen docType='terms' />} />
           <Route path='/legal/privacy' element={<LegalScreen docType='privacy' />} />
           <Route path='/legal/guidelines' element={<LegalScreen docType='guidelines' />} />
+          {import.meta.env.DEV && ThemePreviewScreen && (
+            <Route path='/dev/themes' element={<ThemePreviewScreen />} />
+          )}
           <Route path='*' element={<NotFoundScreen />} />
         </Routes>
       </Suspense>

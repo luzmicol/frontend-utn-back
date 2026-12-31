@@ -7,6 +7,7 @@ import { SocketProvider } from './context/SocketContext.jsx'
 import { NotificationProvider } from './context/NotificationContext.jsx'
 import { UnreadMessagesProvider } from './context/UnreadMessagesContext.jsx'
 import './styles/tokens.css'
+import './styles/themes.css'
 
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>

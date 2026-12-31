@@ -426,7 +426,7 @@
 
 .post-card__action-pill--liked {
   color: var(--primary-soft);
-  border-color: rgba(139, 92, 246, 0.3);
+  border-color: rgba(var(--accent-rgb), 0.3);
   background-color: var(--primary-halo);
 }
 
@@ -451,7 +451,7 @@
 
 .post-card__action-pill--bookmarked {
   color: var(--primary-soft);
-  border-color: rgba(139, 92, 246, 0.34);
+  border-color: rgba(var(--accent-rgb), 0.34);
   background-color: var(--primary-halo);
 }
 
@@ -522,7 +522,7 @@
 
 @media (hover: hover) {
   .post-card--clickable:hover {
-    border-color: rgba(167, 139, 250, 0.28);
+    border-color: rgba(var(--accent-soft-rgb), 0.28);
     background: var(--glass-bg-hover, var(--surface-elevated));
   }
 }
@@ -622,8 +622,8 @@
 }
 
 .post-card__carousel-nav:hover {
-  background: rgba(139, 92, 246, 0.36);
-  border-color: rgba(167, 139, 250, 0.5);
+  background: rgba(var(--accent-rgb), 0.36);
+  border-color: rgba(var(--accent-soft-rgb), 0.5);
 }
 
 .post-card__carousel-nav--prev {

@@ -600,8 +600,8 @@
 }
 
 .post-viewer__media-nav:hover {
-  background: rgba(139, 92, 246, 0.42);
-  border-color: rgba(167, 139, 250, 0.55);
+  background: rgba(var(--accent-rgb), 0.42);
+  border-color: rgba(var(--accent-soft-rgb), 0.55);
 }
 
 .post-viewer__media-nav--prev {

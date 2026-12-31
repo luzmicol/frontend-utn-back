@@ -158,7 +158,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 16px;
-  border: 1px solid rgba(196, 181, 253, 0.28);
+  border: 1px solid var(--crystal-cta-border, rgba(196, 181, 253, 0.28));
   border-radius: var(--radius-pill);
   background: var(--crystal-cta-bg, var(--primary));
   color: var(--on-primary, #ffffff);

@@ -22,7 +22,11 @@
               : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
                 ? 'light'
                 : 'dark';
+          var validAccents = ['violet', 'amber', 'ice', 'ruby', 'emerald', 'silver'];
+          var storedAccent = localStorage.getItem('loop_accent_theme');
+          var accent = validAccents.indexOf(storedAccent) !== -1 ? storedAccent : 'violet';
           document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.setAttribute('data-accent', accent);
           document.documentElement.style.colorScheme = theme;
         } catch (e) {}
       })();

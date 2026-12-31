@@ -1,0 +1,520 @@
+/* ==========================================================================
+   LOOP — Sistema de Temas Cromáticos Crystal UI (Centralizado)
+   6 variantes: violet (default), amber, ice, ruby, emerald, silver.
+   Funciona tanto en :root como en contenedores con [data-accent] y [data-theme]
+   para previsualizaciones reales sin duplicar estilos de componentes.
+   ========================================================================== */
+
+/* ---------- 1. VIOLET (Original / Predeterminado) ---------- */
+:root[data-accent='violet'],
+[data-accent='violet'],
+:root[data-theme='dark'][data-accent='violet'],
+[data-theme='dark'][data-accent='violet'] {
+  --accent-rgb: 139, 92, 246;
+  --accent-soft-rgb: 167, 139, 250;
+  --accent-deep-rgb: 109, 40, 217;
+
+  --primary: #8b5cf6;
+  --primary-dark: #7c3aed;
+  --primary-soft: #a78bfa;
+  --primary-halo: rgba(139, 92, 246, 0.16);
+  --on-primary: #ffffff;
+
+  --crystal-border-accent: rgba(167, 139, 250, 0.36);
+  --crystal-cta-bg: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #9870fa 0%, #8648f2 100%);
+  --crystal-cta-border: rgba(196, 181, 253, 0.28);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px rgba(124, 58, 237, 0.32);
+  --crystal-active-bg: linear-gradient(90deg, rgba(109, 40, 217, 0.42) 0%, rgba(139, 92, 246, 0.22) 100%);
+  --crystal-active-border: rgba(167, 139, 250, 0.32);
+  --crystal-bubble-out: linear-gradient(135deg, rgba(139, 92, 246, 0.9) 0%, rgba(116, 58, 232, 0.88) 100%);
+  --crystal-bubble-out-border: rgba(196, 181, 253, 0.34);
+
+  --ambient-wave-br-start: #240d52;
+  --ambient-wave-br-mid: #431887;
+  --ambient-wave-br-peak: #6524cc;
+  --ambient-wave-br-deep: #1a1030;
+  --ambient-wave-bl-peak: #5b21b6;
+  --ambient-wave-bl-mid: #3a1275;
+  --ambient-wave-bl-deep: #120d22;
+  --ambient-rim-color: #a78bfa;
+  --ambient-rim-strong: #c4b5fd;
+  --ambient-line-primary: #a78bfa;
+  --ambient-line-secondary: #e2dcfb;
+  --ambient-halo-br: #6d28d9;
+}
+
+:root[data-theme='light'][data-accent='violet'],
+[data-theme='light'][data-accent='violet'] {
+  --bg: #f5f4fa;
+  --sidebar-bg: #f8f7fc;
+  --accent-rgb: 139, 104, 240;
+  --accent-soft-rgb: 120, 84, 226;
+  --accent-deep-rgb: 122, 86, 228;
+
+  --primary: #8b68f0;
+  --primary-dark: #7a56e4;
+  --primary-soft: #7854e2;
+  --primary-halo: rgba(139, 104, 240, 0.12);
+  --on-primary: #ffffff;
+
+  --crystal-surface-subtle: rgba(124, 104, 210, 0.048);
+  --crystal-surface-hover: rgba(124, 104, 210, 0.085);
+  --crystal-border: rgba(124, 104, 210, 0.095);
+  --crystal-border-strong: rgba(124, 104, 210, 0.16);
+  --crystal-border-accent: rgba(122, 86, 228, 0.3);
+  --crystal-cta-bg: linear-gradient(135deg, #8b68f0 0%, #744ee0 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #7e59ea 0%, #6842d6 100%);
+  --crystal-cta-border: rgba(196, 181, 253, 0.32);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 18px rgba(122, 86, 228, 0.24);
+  --crystal-active-bg: linear-gradient(90deg, rgba(139, 104, 240, 0.14) 0%, rgba(139, 104, 240, 0.08) 100%);
+  --crystal-active-border: rgba(122, 86, 228, 0.2);
+  --crystal-bubble-out: linear-gradient(135deg, #8b68f0 0%, #744ee0 100%);
+  --crystal-bubble-out-border: rgba(116, 78, 224, 0.35);
+
+  --ambient-wave-br-start: #f1edfe;
+  --ambient-wave-br-mid: #e1d9fe;
+  --ambient-wave-br-peak: #cbbcfb;
+  --ambient-wave-br-deep: #b5a3f7;
+  --ambient-wave-bl-peak: #d8cdfd;
+  --ambient-wave-bl-mid: #e7e0fe;
+  --ambient-wave-bl-deep: #f3effe;
+  --ambient-rim-color: #ffffff;
+  --ambient-rim-strong: #f6f4ff;
+  --ambient-line-primary: #8b68f0;
+  --ambient-line-secondary: #9a98b8;
+  --ambient-halo-br: #c4b5fd;
+}
+
+/* ---------- 2. AMBER (Ámbar, Naranja suave y Cobre) ---------- */
+:root[data-accent='amber'],
+[data-accent='amber'],
+:root[data-theme='dark'][data-accent='amber'],
+[data-theme='dark'][data-accent='amber'] {
+  --accent-rgb: 224, 123, 40;
+  --accent-soft-rgb: 245, 166, 91;
+  --accent-deep-rgb: 168, 76, 18;
+
+  --primary: #e07b28;
+  --primary-dark: #c26216;
+  --primary-soft: #f5a65b;
+  --primary-halo: rgba(224, 123, 40, 0.16);
+  --on-primary: #ffffff;
+
+  --crystal-border-accent: rgba(245, 166, 91, 0.36);
+  --crystal-cta-bg: linear-gradient(135deg, #e07b28 0%, #c46016 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #ea8838 0%, #d16d20 100%);
+  --crystal-cta-border: rgba(253, 209, 156, 0.3);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px rgba(196, 96, 22, 0.3);
+  --crystal-active-bg: linear-gradient(90deg, rgba(168, 76, 18, 0.4) 0%, rgba(224, 123, 40, 0.2) 100%);
+  --crystal-active-border: rgba(245, 166, 91, 0.32);
+  --crystal-bubble-out: linear-gradient(135deg, rgba(224, 123, 40, 0.92) 0%, rgba(186, 88, 20, 0.9) 100%);
+  --crystal-bubble-out-border: rgba(253, 209, 156, 0.34);
+
+  --ambient-wave-br-start: #2e1508;
+  --ambient-wave-br-mid: #5e2a0d;
+  --ambient-wave-br-peak: #9a4514;
+  --ambient-wave-br-deep: #1e110a;
+  --ambient-wave-bl-peak: #853b12;
+  --ambient-wave-bl-mid: #4e220b;
+  --ambient-wave-bl-deep: #170e09;
+  --ambient-rim-color: #f5a65b;
+  --ambient-rim-strong: #fcd19c;
+  --ambient-line-primary: #f5a65b;
+  --ambient-line-secondary: #f3e0cd;
+  --ambient-halo-br: #b85616;
+}
+
+:root[data-theme='light'][data-accent='amber'],
+[data-theme='light'][data-accent='amber'] {
+  --bg: #f8f6f3;
+  --sidebar-bg: #fbf9f6;
+  --accent-rgb: 212, 107, 26;
+  --accent-soft-rgb: 194, 94, 20;
+  --accent-deep-rgb: 180, 86, 16;
+
+  --primary: #d46b1a;
+  --primary-dark: #b85810;
+  --primary-soft: #c25e14;
+  --primary-halo: rgba(212, 107, 26, 0.12);
+  --on-primary: #ffffff;
+
+  --crystal-surface-subtle: rgba(184, 96, 32, 0.048);
+  --crystal-surface-hover: rgba(184, 96, 32, 0.085);
+  --crystal-border: rgba(168, 92, 36, 0.1);
+  --crystal-border-strong: rgba(168, 92, 36, 0.17);
+  --crystal-border-accent: rgba(194, 94, 20, 0.3);
+  --crystal-cta-bg: linear-gradient(135deg, #dd7422 0%, #bf5b12 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #cf6718 0%, #ae500d 100%);
+  --crystal-cta-border: rgba(253, 209, 156, 0.34);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 18px rgba(191, 91, 18, 0.22);
+  --crystal-active-bg: linear-gradient(90deg, rgba(212, 107, 26, 0.14) 0%, rgba(212, 107, 26, 0.07) 100%);
+  --crystal-active-border: rgba(194, 94, 20, 0.22);
+  --crystal-bubble-out: linear-gradient(135deg, #dd7422 0%, #bf5b12 100%);
+  --crystal-bubble-out-border: rgba(191, 91, 18, 0.35);
+
+  --ambient-wave-br-start: #fdf3e7;
+  --ambient-wave-br-mid: #fae3c9;
+  --ambient-wave-br-peak: #f2c89d;
+  --ambient-wave-br-deep: #e4ad78;
+  --ambient-wave-bl-peak: #f5d3ae;
+  --ambient-wave-bl-mid: #fbe7d0;
+  --ambient-wave-bl-deep: #fdf5eb;
+  --ambient-rim-color: #ffffff;
+  --ambient-rim-strong: #fff9f2;
+  --ambient-line-primary: #d46b1a;
+  --ambient-line-secondary: #b5a392;
+  --ambient-halo-br: #f2c496;
+}
+
+/* ---------- 3. ICE (Celeste, Azul Hielo y Cyan) ---------- */
+:root[data-accent='ice'],
+[data-accent='ice'],
+:root[data-theme='dark'][data-accent='ice'],
+[data-theme='dark'][data-accent='ice'] {
+  --accent-rgb: 45, 166, 224;
+  --accent-soft-rgb: 103, 200, 245;
+  --accent-deep-rgb: 18, 102, 152;
+
+  --primary: #2da6e0;
+  --primary-dark: #1d88bf;
+  --primary-soft: #67c8f5;
+  --primary-halo: rgba(45, 166, 224, 0.16);
+  --on-primary: #ffffff;
+
+  --crystal-border-accent: rgba(103, 200, 245, 0.36);
+  --crystal-cta-bg: linear-gradient(135deg, #2da6e0 0%, #1a83bc 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #3cb3ec 0%, #2491cb 100%);
+  --crystal-cta-border: rgba(186, 230, 253, 0.3);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px rgba(26, 131, 188, 0.32);
+  --crystal-active-bg: linear-gradient(90deg, rgba(18, 102, 152, 0.42) 0%, rgba(45, 166, 224, 0.22) 100%);
+  --crystal-active-border: rgba(103, 200, 245, 0.34);
+  --crystal-bubble-out: linear-gradient(135deg, rgba(45, 166, 224, 0.92) 0%, rgba(24, 125, 182, 0.9) 100%);
+  --crystal-bubble-out-border: rgba(186, 230, 253, 0.34);
+
+  --ambient-wave-br-start: #0a2036;
+  --ambient-wave-br-mid: #104269;
+  --ambient-wave-br-peak: #1a6da3;
+  --ambient-wave-br-deep: #0b1624;
+  --ambient-wave-bl-peak: #165d8f;
+  --ambient-wave-bl-mid: #0e3859;
+  --ambient-wave-bl-deep: #09131f;
+  --ambient-rim-color: #7dd3fc;
+  --ambient-rim-strong: #bae6fd;
+  --ambient-line-primary: #7dd3fc;
+  --ambient-line-secondary: #d4ecf8;
+  --ambient-halo-br: #1a73ad;
+}
+
+:root[data-theme='light'][data-accent='ice'],
+[data-theme='light'][data-accent='ice'] {
+  --bg: #f4f7fa;
+  --sidebar-bg: #f7fafc;
+  --accent-rgb: 28, 146, 207;
+  --accent-soft-rgb: 23, 127, 184;
+  --accent-deep-rgb: 20, 121, 176;
+
+  --primary: #1c92cf;
+  --primary-dark: #1479b0;
+  --primary-soft: #177fb8;
+  --primary-halo: rgba(28, 146, 207, 0.12);
+  --on-primary: #ffffff;
+
+  --crystal-surface-subtle: rgba(28, 134, 192, 0.048);
+  --crystal-surface-hover: rgba(28, 134, 192, 0.085);
+  --crystal-border: rgba(34, 122, 176, 0.1);
+  --crystal-border-strong: rgba(34, 122, 176, 0.17);
+  --crystal-border-accent: rgba(23, 127, 184, 0.3);
+  --crystal-cta-bg: linear-gradient(135deg, #2197d4 0%, #1478b0 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #1a88c4 0%, #106a9d 100%);
+  --crystal-cta-border: rgba(186, 230, 253, 0.34);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 18px rgba(20, 120, 176, 0.22);
+  --crystal-active-bg: linear-gradient(90deg, rgba(28, 146, 207, 0.14) 0%, rgba(28, 146, 207, 0.07) 100%);
+  --crystal-active-border: rgba(23, 127, 184, 0.22);
+  --crystal-bubble-out: linear-gradient(135deg, #2197d4 0%, #1478b0 100%);
+  --crystal-bubble-out-border: rgba(20, 120, 176, 0.35);
+
+  --ambient-wave-br-start: #edf7fc;
+  --ambient-wave-br-mid: #d6edfb;
+  --ambient-wave-br-peak: #b3dcf7;
+  --ambient-wave-br-deep: #8fc8ef;
+  --ambient-wave-bl-peak: #c2e4fa;
+  --ambient-wave-bl-mid: #ddf1fc;
+  --ambient-wave-bl-deep: #eff8fd;
+  --ambient-rim-color: #ffffff;
+  --ambient-rim-strong: #f2faff;
+  --ambient-line-primary: #1c92cf;
+  --ambient-line-secondary: #8ea8bc;
+  --ambient-halo-br: #a8d8f6;
+}
+
+/* ---------- 4. RUBY (Rojo suave, Coral y Cereza) ---------- */
+:root[data-accent='ruby'],
+[data-accent='ruby'],
+:root[data-theme='dark'][data-accent='ruby'],
+[data-theme='dark'][data-accent='ruby'] {
+  --accent-rgb: 217, 70, 98;
+  --accent-soft-rgb: 242, 124, 146;
+  --accent-deep-rgb: 148, 28, 56;
+
+  --primary: #d94662;
+  --primary-dark: #bc304c;
+  --primary-soft: #f27c92;
+  --primary-halo: rgba(217, 70, 98, 0.16);
+  --on-primary: #ffffff;
+
+  --crystal-border-accent: rgba(242, 124, 146, 0.36);
+  --crystal-cta-bg: linear-gradient(135deg, #d94662 0%, #b82d49 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #e45570 0%, #c63956 100%);
+  --crystal-cta-border: rgba(251, 194, 205, 0.3);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px rgba(184, 45, 73, 0.32);
+  --crystal-active-bg: linear-gradient(90deg, rgba(148, 28, 56, 0.42) 0%, rgba(217, 70, 98, 0.22) 100%);
+  --crystal-active-border: rgba(242, 124, 146, 0.32);
+  --crystal-bubble-out: linear-gradient(135deg, rgba(217, 70, 98, 0.92) 0%, rgba(180, 42, 70, 0.9) 100%);
+  --crystal-bubble-out-border: rgba(251, 194, 205, 0.34);
+
+  --ambient-wave-br-start: #2e0b16;
+  --ambient-wave-br-mid: #61162d;
+  --ambient-wave-br-peak: #992345;
+  --ambient-wave-br-deep: #1c0c13;
+  --ambient-wave-bl-peak: #851e3d;
+  --ambient-wave-bl-mid: #4f1225;
+  --ambient-wave-bl-deep: #160a10;
+  --ambient-rim-color: #f48fa2;
+  --ambient-rim-strong: #fbc2cd;
+  --ambient-line-primary: #f48fa2;
+  --ambient-line-secondary: #f2d8de;
+  --ambient-halo-br: #a8264b;
+}
+
+:root[data-theme='light'][data-accent='ruby'],
+[data-theme='light'][data-accent='ruby'] {
+  --bg: #f9f5f6;
+  --sidebar-bg: #fcf8f9;
+  --accent-rgb: 204, 59, 87;
+  --accent-soft-rgb: 188, 52, 79;
+  --accent-deep-rgb: 176, 44, 70;
+
+  --primary: #cc3b57;
+  --primary-dark: #b02c46;
+  --primary-soft: #bc344f;
+  --primary-halo: rgba(204, 59, 87, 0.12);
+  --on-primary: #ffffff;
+
+  --crystal-surface-subtle: rgba(188, 56, 84, 0.048);
+  --crystal-surface-hover: rgba(188, 56, 84, 0.085);
+  --crystal-border: rgba(176, 62, 88, 0.1);
+  --crystal-border-strong: rgba(176, 62, 88, 0.17);
+  --crystal-border-accent: rgba(188, 52, 79, 0.3);
+  --crystal-cta-bg: linear-gradient(135deg, #d3425e 0%, #b32d48 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #c63753 0%, #a2243e 100%);
+  --crystal-cta-border: rgba(251, 194, 205, 0.34);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 18px rgba(179, 45, 72, 0.22);
+  --crystal-active-bg: linear-gradient(90deg, rgba(204, 59, 87, 0.14) 0%, rgba(204, 59, 87, 0.07) 100%);
+  --crystal-active-border: rgba(188, 52, 79, 0.22);
+  --crystal-bubble-out: linear-gradient(135deg, #d3425e 0%, #b32d48 100%);
+  --crystal-bubble-out-border: rgba(179, 45, 72, 0.35);
+
+  --ambient-wave-br-start: #fdf0f3;
+  --ambient-wave-br-mid: #f9dbe2;
+  --ambient-wave-br-peak: #f1bcc8;
+  --ambient-wave-br-deep: #e69cae;
+  --ambient-wave-bl-peak: #f4c8d2;
+  --ambient-wave-bl-mid: #fae1e7;
+  --ambient-wave-bl-deep: #fdf2f5;
+  --ambient-rim-color: #ffffff;
+  --ambient-rim-strong: #fff5f7;
+  --ambient-line-primary: #cc3b57;
+  --ambient-line-secondary: #b59aa0;
+  --ambient-halo-br: #f0b6c4;
+}
+
+/* ---------- 5. EMERALD (Verde y Esmeralda Mineral) ---------- */
+:root[data-accent='emerald'],
+[data-accent='emerald'],
+:root[data-theme='dark'][data-accent='emerald'],
+[data-theme='dark'][data-accent='emerald'] {
+  --accent-rgb: 31, 163, 119;
+  --accent-soft-rgb: 79, 209, 165;
+  --accent-deep-rgb: 17, 102, 74;
+
+  --primary: #1fa377;
+  --primary-dark: #168560;
+  --primary-soft: #4fd1a5;
+  --primary-halo: rgba(31, 163, 119, 0.16);
+  --on-primary: #ffffff;
+
+  --crystal-border-accent: rgba(79, 209, 165, 0.36);
+  --crystal-cta-bg: linear-gradient(135deg, #1fa377 0%, #15825d 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #28b183 0%, #1c9169 100%);
+  --crystal-cta-border: rgba(167, 243, 208, 0.3);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px rgba(21, 130, 93, 0.32);
+  --crystal-active-bg: linear-gradient(90deg, rgba(17, 102, 74, 0.42) 0%, rgba(31, 163, 119, 0.22) 100%);
+  --crystal-active-border: rgba(79, 209, 165, 0.32);
+  --crystal-bubble-out: linear-gradient(135deg, rgba(31, 163, 119, 0.92) 0%, rgba(20, 126, 90, 0.9) 100%);
+  --crystal-bubble-out-border: rgba(167, 243, 208, 0.34);
+
+  --ambient-wave-br-start: #09241b;
+  --ambient-wave-br-mid: #104c38;
+  --ambient-wave-br-peak: #187a5a;
+  --ambient-wave-br-deep: #0b1814;
+  --ambient-wave-bl-peak: #14694d;
+  --ambient-wave-bl-mid: #0d402f;
+  --ambient-wave-bl-deep: #091410;
+  --ambient-rim-color: #6ee7b7;
+  --ambient-rim-strong: #a7f3d0;
+  --ambient-line-primary: #6ee7b7;
+  --ambient-line-secondary: #d4eee4;
+  --ambient-halo-br: #177d5c;
+}
+
+:root[data-theme='light'][data-accent='emerald'],
+[data-theme='light'][data-accent='emerald'] {
+  --bg: #f4f8f6;
+  --sidebar-bg: #f7fbf9;
+  --accent-rgb: 23, 143, 104;
+  --accent-soft-rgb: 20, 127, 92;
+  --accent-deep-rgb: 16, 118, 85;
+
+  --primary: #178f68;
+  --primary-dark: #107655;
+  --primary-soft: #147f5c;
+  --primary-halo: rgba(23, 143, 104, 0.12);
+  --on-primary: #ffffff;
+
+  --crystal-surface-subtle: rgba(22, 134, 98, 0.048);
+  --crystal-surface-hover: rgba(22, 134, 98, 0.085);
+  --crystal-border: rgba(28, 124, 92, 0.1);
+  --crystal-border-strong: rgba(28, 124, 92, 0.17);
+  --crystal-border-accent: rgba(20, 127, 92, 0.3);
+  --crystal-cta-bg: linear-gradient(135deg, #1a976e 0%, #117856 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #158862 0%, #0e694b 100%);
+  --crystal-cta-border: rgba(167, 243, 208, 0.34);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 18px rgba(17, 120, 86, 0.22);
+  --crystal-active-bg: linear-gradient(90deg, rgba(23, 143, 104, 0.14) 0%, rgba(23, 143, 104, 0.07) 100%);
+  --crystal-active-border: rgba(20, 127, 92, 0.22);
+  --crystal-bubble-out: linear-gradient(135deg, #1a976e 0%, #117856 100%);
+  --crystal-bubble-out-border: rgba(17, 120, 86, 0.35);
+
+  --ambient-wave-br-start: #ecf9f4;
+  --ambient-wave-br-mid: #d3f0e5;
+  --ambient-wave-br-peak: #aee2cf;
+  --ambient-wave-br-deep: #8ad1b8;
+  --ambient-wave-bl-peak: #bfe8d8;
+  --ambient-wave-bl-mid: #dbf3ea;
+  --ambient-wave-bl-deep: #effaf5;
+  --ambient-rim-color: #ffffff;
+  --ambient-rim-strong: #f2fff9;
+  --ambient-line-primary: #178f68;
+  --ambient-line-secondary: #8eab9f;
+  --ambient-halo-br: #a4dec8;
+}
+
+/* ---------- 6. SILVER (Gris, Plata y Neutros Cristalinos) ---------- */
+:root[data-accent='silver'],
+[data-accent='silver'],
+:root[data-theme='dark'][data-accent='silver'],
+[data-theme='dark'][data-accent='silver'] {
+  --accent-rgb: 148, 156, 176;
+  --accent-soft-rgb: 196, 203, 219;
+  --accent-deep-rgb: 86, 94, 114;
+
+  --primary: #6c748a;
+  --primary-dark: #575f74;
+  --primary-soft: #c4cbdb;
+  --primary-halo: rgba(162, 170, 190, 0.16);
+  --on-primary: #ffffff;
+
+  --crystal-border-accent: rgba(196, 203, 219, 0.34);
+  --crystal-cta-bg: linear-gradient(135deg, #737b92 0%, #586075 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #8189a0 0%, #656d84 100%);
+  --crystal-cta-border: rgba(226, 230, 240, 0.3);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px rgba(15, 18, 28, 0.38);
+  --crystal-active-bg: linear-gradient(90deg, rgba(110, 118, 140, 0.36) 0%, rgba(156, 164, 186, 0.18) 100%);
+  --crystal-active-border: rgba(196, 203, 219, 0.3);
+  --crystal-bubble-out: linear-gradient(135deg, rgba(108, 116, 138, 0.92) 0%, rgba(84, 92, 112, 0.9) 100%);
+  --crystal-bubble-out-border: rgba(226, 230, 240, 0.32);
+
+  --ambient-wave-br-start: #161821;
+  --ambient-wave-br-mid: #2b2f3d;
+  --ambient-wave-br-peak: #495064;
+  --ambient-wave-br-deep: #12131a;
+  --ambient-wave-bl-peak: #43495c;
+  --ambient-wave-bl-mid: #282c38;
+  --ambient-wave-bl-deep: #101117;
+  --ambient-rim-color: #c8cedd;
+  --ambient-rim-strong: #e4e7f0;
+  --ambient-line-primary: #c2c8d8;
+  --ambient-line-secondary: #e2e5ee;
+  --ambient-halo-br: #586078;
+}
+
+:root[data-theme='light'][data-accent='silver'],
+[data-theme='light'][data-accent='silver'] {
+  --bg: #f5f6f8;
+  --sidebar-bg: #f8f9fb;
+  --accent-rgb: 92, 99, 118;
+  --accent-soft-rgb: 76, 83, 102;
+  --accent-deep-rgb: 68, 74, 92;
+
+  --primary: #5c6376;
+  --primary-dark: #484f60;
+  --primary-soft: #4e5568;
+  --primary-halo: rgba(92, 99, 118, 0.12);
+  --on-primary: #ffffff;
+
+  --crystal-surface-subtle: rgba(88, 95, 114, 0.05);
+  --crystal-surface-hover: rgba(88, 95, 114, 0.09);
+  --crystal-border: rgba(84, 91, 110, 0.11);
+  --crystal-border-strong: rgba(84, 91, 110, 0.18);
+  --crystal-border-accent: rgba(78, 85, 104, 0.3);
+  --crystal-cta-bg: linear-gradient(135deg, #636b7f 0%, #4b5265 100%);
+  --crystal-cta-bg-hover: linear-gradient(135deg, #565e71 0%, #3f4657 100%);
+  --crystal-cta-border: rgba(226, 230, 240, 0.35);
+  --crystal-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 18px rgba(68, 74, 92, 0.2);
+  --crystal-active-bg: linear-gradient(90deg, rgba(92, 99, 118, 0.13) 0%, rgba(92, 99, 118, 0.07) 100%);
+  --crystal-active-border: rgba(78, 85, 104, 0.22);
+  --crystal-bubble-out: linear-gradient(135deg, #636b7f 0%, #4b5265 100%);
+  --crystal-bubble-out-border: rgba(75, 82, 101, 0.35);
+
+  --ambient-wave-br-start: #f0f2f6;
+  --ambient-wave-br-mid: #e1e4ec;
+  --ambient-wave-br-peak: #cbd0dd;
+  --ambient-wave-br-deep: #b3b9ca;
+  --ambient-wave-bl-peak: #d4d8e3;
+  --ambient-wave-bl-mid: #e6e8f0;
+  --ambient-wave-bl-deep: #f2f4f8;
+  --ambient-rim-color: #ffffff;
+  --ambient-rim-strong: #f8f9fc;
+  --ambient-line-primary: #6c7388;
+  --ambient-line-secondary: #9aa0b0;
+  --ambient-halo-br: #c5cad8;
+}
+
+/* ---------- Transición suave de iluminación ambiental al cambiar tema ---------- */
+:root.theme-transitioning,
+:root.theme-transitioning body,
+:root.theme-transitioning .app-layout,
+:root.theme-transitioning .sidebar,
+:root.theme-transitioning .desktop-topbar,
+:root.theme-transitioning .post-card,
+:root.theme-transitioning .post-composer,
+:root.theme-transitioning .feed-suggestions__card,
+:root.theme-transitioning .settings-card,
+:root.theme-transitioning .sidebar__link,
+:root.theme-transitioning .sidebar__cta,
+:root.theme-transitioning .theme-option,
+:root.theme-transitioning .accent-swatch {
+  transition:
+    background-color 260ms var(--ease-crystal, ease),
+    border-color 260ms var(--ease-crystal, ease),
+    color 220ms var(--ease-crystal, ease),
+    box-shadow 260ms var(--ease-crystal, ease) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.theme-transitioning,
+  :root.theme-transitioning * {
+    transition-duration: 0.01ms !important;
+  }
+}

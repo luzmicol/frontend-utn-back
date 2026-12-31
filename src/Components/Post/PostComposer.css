@@ -130,7 +130,7 @@
   align-items: center;
   gap: 8px;
   padding: 9px 20px;
-  border: 1px solid rgba(196, 181, 253, 0.28);
+  border: 1px solid var(--crystal-cta-border, rgba(196, 181, 253, 0.28));
   border-radius: var(--radius-pill);
   background: var(--crystal-cta-bg, var(--primary));
   color: var(--on-primary, #ffffff);
@@ -248,7 +248,7 @@
   height: 54px;
   border-radius: 50%;
   border: none;
-  background: rgba(124, 58, 237, 0.9);
+  background: rgba(var(--accent-rgb), 0.9);
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -298,7 +298,7 @@
 .post-composer__video-pill--active {
   color: var(--primary-soft);
   border-color: var(--primary);
-  background: rgba(124, 58, 237, 0.14);
+  background: var(--primary-halo);
 }
 
 .post-composer__trim-panel {

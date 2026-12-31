@@ -1,5 +1,6 @@
 /* Paleta global de LOOP - estetica Crystal UI (grafito oscuro y alabastro claro) */
-:root {
+:root,
+[data-theme='dark'] {
   /* Superficies (modo oscuro grafito/charcoal por defecto) */
   --bg: #0b0a12;
   --sidebar-bg: #100e1a;
@@ -7,12 +8,16 @@
   --surface-elevated: #1c1b29;
   --card-shadow: none;
 
-  /* Acentos violeta y lavanda */
+  /* Acentos base (Violet predeterminado; sobreescrito por themes.css según data-accent) */
+  --accent-rgb: 139, 92, 246;
+  --accent-soft-rgb: 167, 139, 250;
+  --accent-deep-rgb: 109, 40, 217;
   --primary: #8b5cf6;
   --primary-dark: #7c3aed;
   --primary-soft: #a78bfa;
   --primary-halo: rgba(139, 92, 246, 0.16);
   --on-primary: #ffffff;
+  --crystal-cta-border: rgba(196, 181, 253, 0.28);
 
   /* Texto y bordes */
   --text: #f5f5f7;
@@ -123,7 +128,8 @@
 }
 
 /* Paleta de modo claro - alabastro luminoso, cristalino y equilibrado */
-:root[data-theme='light'] {
+:root[data-theme='light'],
+[data-theme='light'] {
   --bg: #f5f4fa;
   --sidebar-bg: #f8f7fc;
   --surface: #ffffff;
@@ -131,11 +137,15 @@
   --input-bg: #efeff7;
   --card-shadow: 0 8px 26px rgba(72, 62, 118, 0.055), 0 1px 3px rgba(72, 62, 118, 0.03);
 
+  --accent-rgb: 139, 104, 240;
+  --accent-soft-rgb: 120, 84, 226;
+  --accent-deep-rgb: 122, 86, 228;
   --primary: #8b68f0;
   --primary-dark: #7a56e4;
   --primary-soft: #7854e2;
   --primary-halo: rgba(139, 104, 240, 0.12);
   --on-primary: #ffffff;
+  --crystal-cta-border: rgba(196, 181, 253, 0.32);
 
   --text: #222334;
   --text-muted: #6c6f85;

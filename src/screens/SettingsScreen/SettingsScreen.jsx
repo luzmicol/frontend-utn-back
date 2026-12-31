@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, Monitor, Moon, Sun, ShieldBan, Trash2 } from 'lucide-react'
+import { Check, Monitor, Moon, Palette, Sparkles, Sun, ShieldBan, Trash2 } from 'lucide-react'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
 import { getBlockedUsers, unblockUser } from '../../services/moderationService'
@@ -29,7 +29,14 @@ const THEME_OPTIONS = [
 ]
 
 export default function SettingsScreen() {
-  const { themePreference, resolvedTheme, setThemePreference } = useTheme()
+  const {
+    themePreference,
+    resolvedTheme,
+    accentTheme,
+    accentThemes,
+    setThemePreference,
+    setAccentTheme
+  } = useTheme()
   const { logout } = useAuth()
   const navigate = useNavigate()
   const [blockedUsers, setBlockedUsers] = useState([])
@@ -76,7 +83,7 @@ export default function SettingsScreen() {
 
       <div className='settings-card'>
         <div className='settings-card__header'>
-          <h2 className='settings-card__title'>Apariencia</h2>
+          <h2 className='settings-card__title'>Modo de apariencia</h2>
           <p className='settings-card__desc'>
             Elegí entre modo automático, claro u oscuro. Tu preferencia se guarda en este navegador.
           </p>
@@ -85,7 +92,7 @@ export default function SettingsScreen() {
         <div
           className='theme-options'
           role='radiogroup'
-          aria-label='Selector de apariencia'
+          aria-label='Selector de modo de apariencia'
         >
           {THEME_OPTIONS.map((option) => {
             const Icon = option.icon
@@ -123,6 +130,107 @@ export default function SettingsScreen() {
             )
           })}
         </div>
+
+        <div className='settings-divider' />
+
+        <div className='settings-card__header'>
+          <h3 className='settings-card__subtitle'>
+            <Palette size={17} strokeWidth={2} aria-hidden='true' />
+            <span>Color ambiental</span>
+          </h3>
+          <p className='settings-card__desc'>
+            Personalizá los reflejos cristalinos, líneas ambientales y acentos sin cambiar la estructura de LOOP.
+          </p>
+        </div>
+
+        <div
+          className='accent-grid'
+          role='radiogroup'
+          aria-label='Selector de color ambiental'
+        >
+          {accentThemes.map((accent) => {
+            const isSelected = accentTheme === accent.id
+            return (
+              <button
+                key={accent.id}
+                type='button'
+                role='radio'
+                aria-checked={isSelected}
+                className={`accent-swatch${isSelected ? ' accent-swatch--selected' : ''}`}
+                onClick={() => setAccentTheme(accent.id)}
+              >
+                <div
+                  className='accent-swatch__preview'
+                  data-theme={resolvedTheme}
+                  data-accent={accent.id}
+                  aria-hidden='true'
+                >
+                  <div className='accent-swatch__halo' />
+                  <svg className='accent-swatch__wave' viewBox='0 0 180 96' preserveAspectRatio='none'>
+                    <path
+                      d='M 58 96 C 92 74, 118 46, 180 28 L 180 96 Z'
+                      fill='var(--ambient-wave-br-peak)'
+                      opacity='0.55'
+                    />
+                    <path
+                      d='M 62 96 C 95 75, 121 48, 180 31'
+                      stroke='var(--ambient-rim-strong)'
+                      strokeWidth='1.4'
+                      fill='none'
+                      opacity='0.78'
+                    />
+                    <path
+                      d='M 0 26 C 55 12, 110 38, 180 18'
+                      stroke='var(--ambient-line-primary)'
+                      strokeWidth='0.9'
+                      fill='none'
+                      opacity='0.28'
+                    />
+                  </svg>
+                  <div className='accent-swatch__mini-sidebar'>
+                    <span className='accent-swatch__mini-pill' />
+                    <span className='accent-swatch__mini-bar' />
+                  </div>
+                  <div className='accent-swatch__mini-card'>
+                    <span className='accent-swatch__mini-line accent-swatch__mini-line--short' />
+                    <span className='accent-swatch__mini-line' />
+                    <span className='accent-swatch__mini-cta' />
+                  </div>
+                </div>
+
+                <div className='accent-swatch__footer'>
+                  <div className='accent-swatch__meta'>
+                    <span className='accent-swatch__name'>
+                      {accent.label}
+                      {accent.id === 'violet' && (
+                        <span className='accent-swatch__default-tag'>Original</span>
+                      )}
+                    </span>
+                    <span className='accent-swatch__desc'>{accent.description}</span>
+                  </div>
+                  <span
+                    className={`theme-option__check${isSelected ? ' theme-option__check--active' : ''}`}
+                    aria-hidden='true'
+                  >
+                    {isSelected && <Check size={14} strokeWidth={3} />}
+                  </span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+
+        {import.meta.env.DEV && (
+          <div className='settings-dev-banner'>
+            <div className='settings-dev-banner__copy'>
+              <Sparkles size={16} strokeWidth={2} aria-hidden='true' />
+              <span>Previsualización local: compará los 6 temas en claro y oscuro en una sola vista.</span>
+            </div>
+            <Link to='/dev/themes' className='settings-dev-banner__link'>
+              Abrir comparador local
+            </Link>
+          </div>
+        )}
       </div>
 
       <div className='settings-card'>

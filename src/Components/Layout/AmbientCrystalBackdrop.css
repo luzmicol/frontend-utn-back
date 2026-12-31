@@ -1,7 +1,7 @@
 /* ==========================================================================
    LOOP — AmbientCrystalBackdrop
-   Controla mediante variables CSS las ondas cristalinas y líneas ambientales
-   en modo oscuro (grafito + violeta profundo) y modo claro (alabastro + lavanda).
+   Usa los tokens cromáticos centralizados de themes.css (--ambient-*) y
+   define únicamente opacidades base por modo (oscuro / claro) y layout.
    ========================================================================== */
 
 .crystal-ambient,
@@ -10,67 +10,45 @@
   user-select: none;
   overflow: hidden;
 
-  /* Modo oscuro (por defecto): grafito profundo + ondas violeta/lavanda tenue */
-  --ambient-wave-br-start: #240d52;
-  --ambient-wave-br-mid: #431887;
-  --ambient-wave-br-peak: #6524cc;
-  --ambient-wave-br-deep: #1a1030;
+  /* Opacidades base en modo oscuro (colores heredados de themes.css según data-accent) */
   --ambient-wave-br-outer-op: 0.4;
   --ambient-wave-br-peak-op: 0.54;
   --ambient-wave-br-inner-op: 0.42;
   --ambient-wave-br-deep-op: 0.64;
 
-  --ambient-wave-bl-peak: #5b21b6;
-  --ambient-wave-bl-mid: #3a1275;
-  --ambient-wave-bl-deep: #120d22;
   --ambient-wave-bl-op: 0.62;
   --ambient-wave-bl-mid-op: 0.5;
   --ambient-wave-bl-deep-op: 0.72;
 
-  --ambient-rim-color: #a78bfa;
-  --ambient-rim-strong: #c4b5fd;
   --ambient-rim-op: 0.32;
   --ambient-rim-peak-op: 0.5;
 
-  --ambient-line-primary: #a78bfa;
-  --ambient-line-secondary: #e2dcfb;
   --ambient-line-op: 0.11;
   --ambient-line-soft-op: 0.055;
 
-  --ambient-halo-br: #6d28d9;
   --ambient-halo-br-op: 0.22;
 }
 
-/* Modo claro: alabastro luminoso + ondas lavanda pastel y crestas nacaradas */
+/* Opacidades base en modo claro (heredadas también en previews con [data-theme='light']) */
 :root[data-theme='light'] .crystal-ambient,
-:root[data-theme='light'] .crystal-ambient-sidebar {
-  --ambient-wave-br-start: #f1edfe;
-  --ambient-wave-br-mid: #e1d9fe;
-  --ambient-wave-br-peak: #cbbcfb;
-  --ambient-wave-br-deep: #b5a3f7;
+:root[data-theme='light'] .crystal-ambient-sidebar,
+[data-theme='light'] .crystal-ambient,
+[data-theme='light'] .crystal-ambient-sidebar {
   --ambient-wave-br-outer-op: 0.42;
   --ambient-wave-br-peak-op: 0.52;
   --ambient-wave-br-inner-op: 0.42;
   --ambient-wave-br-deep-op: 0.46;
 
-  --ambient-wave-bl-peak: #d8cdfd;
-  --ambient-wave-bl-mid: #e7e0fe;
-  --ambient-wave-bl-deep: #f3effe;
   --ambient-wave-bl-op: 0.72;
   --ambient-wave-bl-mid-op: 0.62;
   --ambient-wave-bl-deep-op: 0.74;
 
-  --ambient-rim-color: #ffffff;
-  --ambient-rim-strong: #f6f4ff;
   --ambient-rim-op: 0.64;
   --ambient-rim-peak-op: 0.88;
 
-  --ambient-line-primary: #8b68f0;
-  --ambient-line-secondary: #9a98b8;
   --ambient-line-op: 0.12;
   --ambient-line-soft-op: 0.065;
 
-  --ambient-halo-br: #c4b5fd;
   --ambient-halo-br-op: 0.2;
 }
 
@@ -78,6 +56,10 @@
   position: fixed;
   inset: 0;
   z-index: 0;
+}
+
+.crystal-ambient--scoped {
+  position: absolute;
 }
 
 .crystal-ambient-sidebar {

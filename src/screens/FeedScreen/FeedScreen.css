@@ -92,7 +92,7 @@
 
 .feed-post-highlight {
   border-radius: var(--crystal-radius-lg, 22px);
-  box-shadow: 0 0 0 2px var(--primary-soft, #a78bfa), 0 0 28px rgba(139, 92, 246, 0.28);
+  box-shadow: 0 0 0 2px var(--primary-soft), 0 0 28px rgba(var(--accent-rgb), 0.28);
   transition: box-shadow 0.4s ease;
 }
 
@@ -170,7 +170,7 @@
 
 .feed-empty__btn--primary {
   background: var(--crystal-cta-bg, var(--primary));
-  border-color: rgba(196, 181, 253, 0.28);
+  border-color: var(--crystal-cta-border, rgba(196, 181, 253, 0.28));
   color: var(--on-primary, #ffffff);
   box-shadow: var(--crystal-cta-shadow, none);
 }
