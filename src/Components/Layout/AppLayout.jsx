@@ -14,6 +14,7 @@ import { NAV_ITEMS } from './navItems'
 import LogoutConfirmModal from './LogoutConfirmModal'
 import LegalAcceptanceGate from '../Legal/LegalAcceptanceGate'
 import AppFooter from './AppFooter'
+import NavigationScrollManager from './NavigationScrollManager'
 import './AppLayout.css'
 
 function RouteFallback() {
@@ -124,6 +125,7 @@ export default function AppLayout() {
 
   return (
     <PostViewerProvider>
+    <NavigationScrollManager />
     <div className='app-layout'>
       <AmbientCrystalBackdrop />
       <Sidebar

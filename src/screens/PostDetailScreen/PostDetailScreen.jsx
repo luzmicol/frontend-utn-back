@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, FileText } from 'lucide-react'
 import { getPostById } from '../../services/postService'
+import { goBackSafely } from '../../utils/navigationContext'
 import PostCard from '../../Components/Post/PostCard'
 import Alert from '../../Components/Alert/Alert'
 import './PostDetailScreen.css'
@@ -54,11 +55,7 @@ export default function PostDetailScreen() {
   }, [post_id])
 
   function handleBack() {
-    if (window.history.length > 1) {
-      navigate(-1)
-    } else {
-      navigate('/')
-    }
+    goBackSafely(navigate, '/')
   }
 
   return (

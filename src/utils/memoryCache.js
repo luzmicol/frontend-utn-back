@@ -21,7 +21,16 @@ export const SHARED_CACHE_KEYS = {
 
 const cacheStore = new Map()
 const inFlightRequests = new Map()
+const cacheClearListeners = new Set()
 let cacheEpoch = 0
+
+export function onCacheClear(listener) {
+  if (typeof listener !== 'function') return () => {}
+  cacheClearListeners.add(listener)
+  return () => {
+    cacheClearListeners.delete(listener)
+  }
+}
 
 function evictIfNeeded(incomingKey) {
   if (cacheStore.size < MAX_CACHE_ENTRIES || cacheStore.has(incomingKey)) {
@@ -83,6 +92,13 @@ export function clearAllCache() {
     flight.invalid = true
   }
   inFlightRequests.clear()
+  for (const listener of cacheClearListeners) {
+    try {
+      listener()
+    } catch {
+      // No interrumpir la limpieza si un listener falla
+    }
+  }
 }
 
 export async function fetchWithCache(

@@ -59,7 +59,7 @@ export default function FeedScreen() {
   const navigate = useNavigate()
   const initialCache = getCachedData(FEED_CACHE_KEY)?.data
   const [posts, setPosts] = useState(() => initialCache?.posts ?? [])
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(() => initialCache?.page ?? 1)
   const [hasMore, setHasMore] = useState(() => Boolean(initialCache?.hasMore))
   const [loading, setLoading] = useState(() => !initialCache)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -143,7 +143,7 @@ export default function FeedScreen() {
         )
         if (isMounted) {
           setPosts(response.posts)
-          setPage(1)
+          setPage(response.page ?? 1)
           setHasMore(response.hasMore)
         }
       } catch (err) {
@@ -173,9 +173,18 @@ export default function FeedScreen() {
       const nextPage = page + 1
       const response = await getPosts({ page: nextPage, limit: PAGE_LIMIT })
       const incoming = response.data?.posts ?? []
-      setPosts((prev) => mergePostsUnique(prev, incoming))
+      const nextHasMore = Boolean(response.data?.pagination?.has_more)
+      setPosts((prev) => {
+        const merged = mergePostsUnique(prev, incoming)
+        setCachedData(
+          FEED_CACHE_KEY,
+          { posts: merged, page: nextPage, hasMore: nextHasMore },
+          CACHE_TTL.FEED
+        )
+        return merged
+      })
       setPage(nextPage)
-      setHasMore(Boolean(response.data?.pagination?.has_more))
+      setHasMore(nextHasMore)
     } catch (err) {
       setFeedActionError(
         err.message || 'No se pudieron cargar más publicaciones. Intentá nuevamente.'

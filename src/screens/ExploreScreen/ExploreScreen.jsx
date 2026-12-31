@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Flame, Search, Sparkles, UserCheck, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { followUser, getUsers, unfollowUser } from '../../services/userService'
@@ -16,8 +16,13 @@ import {
   SHARED_CACHE_KEYS,
   fetchWithCache,
   getCachedData,
-  invalidateCache
+  invalidateCache,
+  setCachedData
 } from '../../utils/memoryCache'
+import {
+  getScreenSnapshot,
+  saveScreenSnapshot
+} from '../../utils/navigationContext'
 import PostCard from '../../Components/Post/PostCard'
 import Avatar from '../../Components/UI/Avatar'
 import Alert from '../../Components/Alert/Alert'
@@ -55,13 +60,22 @@ function mergeUniqueById(existing, incoming) {
   return merged
 }
 
+const VALID_TAB_IDS = new Set(TABS.map((t) => t.id))
+
 export default function ExploreScreen() {
   const { user: currentUser } = useAuth()
   const currentUserId = currentUser?._id || null
-  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialSnapshot = getScreenSnapshot(location.key)
   const initialQuery = (searchParams.get('q') || '').trim()
+  const urlTab = searchParams.get('tab')
+  const validUrlTab = VALID_TAB_IDS.has(urlTab) ? urlTab : null
 
-  const [activeTab, setActiveTab] = useState(() => (initialQuery ? 'people' : 'for_you'))
+  const resolvedInitialTab =
+    initialSnapshot?.activeTab || validUrlTab || (initialQuery ? 'people' : 'for_you')
+
+  const [activeTab, setActiveTab] = useState(resolvedInitialTab)
 
   // Estado de "Para vos"
   const [forYouPeople, setForYouPeople] = useState([])
@@ -84,22 +98,28 @@ export default function ExploreScreen() {
   const trendingLoadedRef = useRef(false)
 
   // Estado de "Personas"
+  const initialPeopleQuery =
+    initialSnapshot?.peopleQuery ??
+    (resolvedInitialTab === 'people' ? initialQuery : '')
   const [people, setPeople] = useState([])
   const [peoplePage, setPeoplePage] = useState(1)
   const [peopleHasMore, setPeopleHasMore] = useState(false)
-  const [peopleQuery, setPeopleQuery] = useState(() => initialQuery)
-  const [debouncedPeopleQuery, setDebouncedPeopleQuery] = useState(() => initialQuery)
+  const [peopleQuery, setPeopleQuery] = useState(initialPeopleQuery)
+  const [debouncedPeopleQuery, setDebouncedPeopleQuery] = useState(initialPeopleQuery.trim())
   const [peopleLoading, setPeopleLoading] = useState(false)
   const [peopleLoadingMore, setPeopleLoadingMore] = useState(false)
   const [peopleError, setPeopleError] = useState(null)
   const peopleLoadedQueryRef = useRef(null)
-  const latestPeopleQueryRef = useRef('')
+  const latestPeopleQueryRef = useRef(initialPeopleQuery.trim())
   const peopleRequestIdRef = useRef(0)
 
   // Estado de "Publicaciones" (busqueda real en backend)
+  const initialPostsQuery =
+    initialSnapshot?.postsSearchQuery ??
+    (resolvedInitialTab === 'posts' ? initialQuery : '')
   const [searchedPosts, setSearchedPosts] = useState([])
-  const [postsSearchQuery, setPostsSearchQuery] = useState(() => initialQuery)
-  const [debouncedPostsQuery, setDebouncedPostsQuery] = useState(() => initialQuery)
+  const [postsSearchQuery, setPostsSearchQuery] = useState(initialPostsQuery)
+  const [debouncedPostsQuery, setDebouncedPostsQuery] = useState(initialPostsQuery.trim())
   const [postsSearchPage, setPostsSearchPage] = useState(1)
   const [postsSearchHasMore, setPostsSearchHasMore] = useState(false)
   const [postsSearchLoading, setPostsSearchLoading] = useState(false)
@@ -108,10 +128,15 @@ export default function ExploreScreen() {
   const postsSearchReqIdRef = useRef(0)
 
   // Estado de "Comunidades" (busqueda real en backend)
+  const initialCommunitiesQuery =
+    initialSnapshot?.communitiesQuery ??
+    (resolvedInitialTab === 'communities' ? initialQuery : '')
   const [communities, setCommunities] = useState([])
   const [myCommunityIds, setMyCommunityIds] = useState(() => new Set())
-  const [communitiesQuery, setCommunitiesQuery] = useState('')
-  const [debouncedCommunitiesQuery, setDebouncedCommunitiesQuery] = useState('')
+  const [communitiesQuery, setCommunitiesQuery] = useState(initialCommunitiesQuery)
+  const [debouncedCommunitiesQuery, setDebouncedCommunitiesQuery] = useState(
+    initialCommunitiesQuery.trim()
+  )
   const [communitiesPage, setCommunitiesPage] = useState(1)
   const [communitiesHasMore, setCommunitiesHasMore] = useState(false)
   const [communitiesLoading, setCommunitiesLoading] = useState(false)
@@ -119,6 +144,46 @@ export default function ExploreScreen() {
   const [communitiesError, setCommunitiesError] = useState(null)
   const communitiesLoadedQueryRef = useRef(null)
   const communitiesReqIdRef = useRef(0)
+
+  // Persistir snapshot de pantalla por location.key y reflejar tab/q en URL con replace: true
+  useEffect(() => {
+    saveScreenSnapshot(location.key, {
+      activeTab,
+      peopleQuery,
+      postsSearchQuery,
+      communitiesQuery
+    })
+  }, [location.key, activeTab, peopleQuery, postsSearchQuery, communitiesQuery])
+
+  useEffect(() => {
+    const activeQuery =
+      activeTab === 'people'
+        ? debouncedPeopleQuery
+        : activeTab === 'posts'
+          ? debouncedPostsQuery
+          : activeTab === 'communities'
+            ? debouncedCommunitiesQuery
+            : ''
+
+    const currentUrlTab = searchParams.get('tab') || ''
+    const currentUrlQ = searchParams.get('q') || ''
+    const desiredTab = activeTab === 'for_you' && !activeQuery ? '' : activeTab
+    const desiredQ = activeQuery
+
+    if (currentUrlTab === desiredTab && currentUrlQ === desiredQ) return
+
+    const nextParams = new URLSearchParams()
+    if (desiredTab) nextParams.set('tab', desiredTab)
+    if (desiredQ) nextParams.set('q', desiredQ)
+    setSearchParams(nextParams, { replace: true })
+  }, [
+    activeTab,
+    debouncedPeopleQuery,
+    debouncedPostsQuery,
+    debouncedCommunitiesQuery,
+    searchParams,
+    setSearchParams
+  ])
 
   // Acciones en curso (seguir / unirse / abandonar)
   const [busyFollowIds, setBusyFollowIds] = useState(() => new Set())
@@ -327,7 +392,7 @@ export default function ExploreScreen() {
         setForYouPeople(deriveSuggestedUsers(rawUsers))
         setForYouCommunities(suggestedComms)
         setForYouPosts(forYouPostsPayload.posts)
-        setForYouPostsPage(1)
+        setForYouPostsPage(forYouPostsPayload.page ?? 1)
         setForYouPostsHasMore(forYouPostsPayload.hasMore)
 
         // Aprovechamos los datos de comunidades ya descargados
@@ -386,7 +451,7 @@ export default function ExploreScreen() {
         if (!isMounted) return
 
         setTrendingPosts(payload.posts)
-        setTrendingPage(1)
+        setTrendingPage(payload.page ?? 1)
         setTrendingHasMore(payload.hasMore)
         trendingLoadedRef.current = true
       } catch (err) {
@@ -413,14 +478,16 @@ export default function ExploreScreen() {
     const requestQuery = debouncedPeopleQuery
     const isDefaultQuery = requestQuery === ''
     const force = retryTick.people > 0
-    const defaultPeopleKey = `explore:people:default:${currentUserId || 'anon'}`
-    const cachedPeople = isDefaultQuery && !force ? getCachedData(defaultPeopleKey)?.data : null
+    const peopleCacheKey = isDefaultQuery
+      ? `explore:people:default:${currentUserId || 'anon'}`
+      : `explore:people:q:${requestQuery}:${currentUserId || 'anon'}`
+    const cachedPeople = !force ? getCachedData(peopleCacheKey)?.data : null
 
     if (cachedPeople) {
       Promise.resolve().then(() => {
         if (!isMounted) return
         setPeople(cachedPeople.people)
-        setPeoplePage(1)
+        setPeoplePage(cachedPeople.page ?? 1)
         setPeopleHasMore(cachedPeople.hasMore)
       })
     }
@@ -431,44 +498,30 @@ export default function ExploreScreen() {
           setPeopleLoading(true)
         }
         setPeopleError(null)
-        const payload = isDefaultQuery
-          ? await fetchWithCache(
-              defaultPeopleKey,
-              async () => {
-                const res = await getUsers({
-                  page: 1,
-                  limit: PEOPLE_PAGE_LIMIT,
-                  q: ''
-                })
-                const list = (res.data?.users ?? []).filter(
-                  (u) => String(u._id) !== String(currentUserId)
-                )
-                return {
-                  people: list,
-                  hasMore: Boolean(res.data?.pagination?.has_more)
-                }
-              },
-              { force }
+        const payload = await fetchWithCache(
+          peopleCacheKey,
+          async () => {
+            const res = await getUsers({
+              page: 1,
+              limit: PEOPLE_PAGE_LIMIT,
+              q: requestQuery
+            })
+            const list = (res.data?.users ?? []).filter(
+              (u) => String(u._id) !== String(currentUserId)
             )
-          : await (async () => {
-              const res = await getUsers({
-                page: 1,
-                limit: PEOPLE_PAGE_LIMIT,
-                q: requestQuery
-              })
-              const list = (res.data?.users ?? []).filter(
-                (u) => String(u._id) !== String(currentUserId)
-              )
-              return {
-                people: list,
-                hasMore: Boolean(res.data?.pagination?.has_more)
-              }
-            })()
+            return {
+              people: list,
+              page: 1,
+              hasMore: Boolean(res.data?.pagination?.has_more)
+            }
+          },
+          { force, ttlMs: CACHE_TTL.SUGGESTIONS }
+        )
 
         if (!isMounted || peopleRequestIdRef.current !== reqId) return
 
         setPeople(payload.people)
-        setPeoplePage(1)
+        setPeoplePage(payload.page ?? 1)
         setPeopleHasMore(payload.hasMore)
         peopleLoadedQueryRef.current = requestQuery
       } catch (err) {
@@ -493,6 +546,18 @@ export default function ExploreScreen() {
     if (activeTab !== 'posts') return
     let isMounted = true
     const reqId = ++postsSearchReqIdRef.current
+    const force = retryTick.posts > 0
+    const postsSearchKey = `explore:posts:q:${debouncedPostsQuery}`
+    const cachedSearch = debouncedPostsQuery && !force ? getCachedData(postsSearchKey)?.data : null
+
+    if (cachedSearch) {
+      Promise.resolve().then(() => {
+        if (!isMounted) return
+        setSearchedPosts(cachedSearch.posts)
+        setPostsSearchPage(cachedSearch.page ?? 1)
+        setPostsSearchHasMore(cachedSearch.hasMore)
+      })
+    }
 
     async function runPostSearch() {
       if (!debouncedPostsQuery) {
@@ -503,15 +568,28 @@ export default function ExploreScreen() {
         return
       }
       try {
-        setPostsSearchLoading(true)
+        if (!cachedSearch) {
+          setPostsSearchLoading(true)
+        }
         setPostsSearchError(null)
-        const res = await searchPosts({ q: debouncedPostsQuery, page: 1, limit: 15 })
+        const payload = await fetchWithCache(
+          postsSearchKey,
+          async () => {
+            const res = await searchPosts({ q: debouncedPostsQuery, page: 1, limit: 15 })
+            return {
+              posts: res.data?.posts ?? [],
+              page: 1,
+              hasMore: Boolean(res.data?.pagination?.has_more)
+            }
+          },
+          { force, ttlMs: CACHE_TTL.EXPLORE_POSTS }
+        )
         if (!isMounted || postsSearchReqIdRef.current !== reqId) return
-        setSearchedPosts(res.data?.posts ?? [])
-        setPostsSearchPage(1)
-        setPostsSearchHasMore(Boolean(res.data?.pagination?.has_more))
+        setSearchedPosts(payload.posts)
+        setPostsSearchPage(payload.page ?? 1)
+        setPostsSearchHasMore(payload.hasMore)
       } catch (err) {
-        if (isMounted && postsSearchReqIdRef.current === reqId) {
+        if (isMounted && postsSearchReqIdRef.current === reqId && !cachedSearch) {
           setPostsSearchError(err?.message || 'No se pudieron buscar publicaciones.')
         }
       } finally {
@@ -533,31 +611,55 @@ export default function ExploreScreen() {
     if (!force && communitiesLoadedQueryRef.current === query) return
     let isMounted = true
     const reqId = ++communitiesReqIdRef.current
+    const commsSearchKey = `explore:communities:q:${query}`
+    const cachedComms = !force ? getCachedData(commsSearchKey)?.data : null
+
+    if (cachedComms) {
+      Promise.resolve().then(() => {
+        if (!isMounted) return
+        setCommunities(cachedComms.communities)
+        setCommunitiesPage(cachedComms.page ?? 1)
+        setCommunitiesHasMore(cachedComms.hasMore)
+      })
+    }
 
     async function loadCommunities() {
       try {
-        setCommunitiesLoading(true)
+        if (!cachedComms) {
+          setCommunitiesLoading(true)
+        }
         setCommunitiesError(null)
-        const [commsRes, myComms] = await Promise.all([
-          getCommunities({ q: query, page: 1, limit: 20 }),
+        const [commsPayload, myComms] = await Promise.all([
           fetchWithCache(
-            'communities:me',
+            commsSearchKey,
+            async () => {
+              const res = await getCommunities({ q: query, page: 1, limit: 20 })
+              return {
+                communities: res.data?.communities ?? [],
+                page: 1,
+                hasMore: Boolean(res.data?.pagination?.has_more)
+              }
+            },
+            { force, ttlMs: CACHE_TTL.COMMUNITIES }
+          ),
+          fetchWithCache(
+            SHARED_CACHE_KEYS.COMMUNITIES_ME,
             async () => {
               const res = await getMyCommunities()
               return res.data?.communities ?? []
             },
-            { force }
+            { force, ttlMs: CACHE_TTL.COMMUNITIES }
           )
         ])
         if (!isMounted || communitiesReqIdRef.current !== reqId) return
 
-        setCommunities(commsRes.data?.communities ?? [])
-        setCommunitiesPage(1)
-        setCommunitiesHasMore(Boolean(commsRes.data?.pagination?.has_more))
+        setCommunities(commsPayload.communities)
+        setCommunitiesPage(commsPayload.page ?? 1)
+        setCommunitiesHasMore(commsPayload.hasMore)
         setMyCommunityIds(new Set(myComms.map((c) => String(c._id))))
         communitiesLoadedQueryRef.current = query
       } catch (err) {
-        if (isMounted && communitiesReqIdRef.current === reqId) {
+        if (isMounted && communitiesReqIdRef.current === reqId && !cachedComms) {
           setCommunitiesError(err.message || 'No se pudieron cargar las comunidades.')
         }
       } finally {
@@ -579,9 +681,18 @@ export default function ExploreScreen() {
     try {
       setPostsSearchLoadingMore(true)
       const res = await searchPosts({ q: debouncedPostsQuery, page: nextPage, limit: 15 })
-      setSearchedPosts((prev) => mergeUniqueById(prev, res.data?.posts ?? []))
+      const nextHasMore = Boolean(res.data?.pagination?.has_more)
+      setSearchedPosts((prev) => {
+        const merged = mergeUniqueById(prev, res.data?.posts ?? [])
+        setCachedData(
+          `explore:posts:q:${debouncedPostsQuery}`,
+          { posts: merged, page: nextPage, hasMore: nextHasMore },
+          CACHE_TTL.EXPLORE_POSTS
+        )
+        return merged
+      })
       setPostsSearchPage(nextPage)
-      setPostsSearchHasMore(Boolean(res.data?.pagination?.has_more))
+      setPostsSearchHasMore(nextHasMore)
     } catch (err) {
       setPostsSearchError(err?.message || 'No se pudieron cargar más resultados.')
     } finally {
@@ -595,9 +706,18 @@ export default function ExploreScreen() {
     try {
       setCommunitiesLoadingMore(true)
       const res = await getCommunities({ q: debouncedCommunitiesQuery, page: nextPage, limit: 20 })
-      setCommunities((prev) => mergeUniqueById(prev, res.data?.communities ?? []))
+      const nextHasMore = Boolean(res.data?.pagination?.has_more)
+      setCommunities((prev) => {
+        const merged = mergeUniqueById(prev, res.data?.communities ?? [])
+        setCachedData(
+          `explore:communities:q:${debouncedCommunitiesQuery}`,
+          { communities: merged, page: nextPage, hasMore: nextHasMore },
+          CACHE_TTL.COMMUNITIES
+        )
+        return merged
+      })
       setCommunitiesPage(nextPage)
-      setCommunitiesHasMore(Boolean(res.data?.pagination?.has_more))
+      setCommunitiesHasMore(nextHasMore)
     } catch (err) {
       setCommunitiesError(err?.message || 'No se pudieron cargar más comunidades.')
     } finally {
@@ -612,9 +732,18 @@ export default function ExploreScreen() {
       setTrendingLoadingMore(true)
       const res = await getTrendingPosts({ page: nextPage, limit: TRENDING_PAGE_LIMIT })
       const incoming = res.data?.posts ?? []
-      setTrendingPosts((prev) => mergeUniqueById(prev, incoming))
+      const nextHasMore = Boolean(res.data?.pagination?.has_more)
+      setTrendingPosts((prev) => {
+        const merged = mergeUniqueById(prev, incoming)
+        setCachedData(
+          'explore:trending',
+          { posts: merged, page: nextPage, hasMore: nextHasMore },
+          CACHE_TTL.TRENDING
+        )
+        return merged
+      })
       setTrendingPage(nextPage)
-      setTrendingHasMore(Boolean(res.data?.pagination?.has_more))
+      setTrendingHasMore(nextHasMore)
     } catch (err) {
       setTrendingError(err.message || 'No se pudieron cargar más tendencias.')
     } finally {
@@ -643,9 +772,21 @@ export default function ExploreScreen() {
       const incoming = (res.data?.users ?? []).filter(
         (u) => String(u._id) !== String(currentUserId)
       )
-      setPeople((prev) => mergeUniqueById(prev, incoming))
+      const nextHasMore = Boolean(res.data?.pagination?.has_more)
+      const cacheKey = requestQuery === ''
+        ? `explore:people:default:${currentUserId || 'anon'}`
+        : `explore:people:q:${requestQuery}:${currentUserId || 'anon'}`
+      setPeople((prev) => {
+        const merged = mergeUniqueById(prev, incoming)
+        setCachedData(
+          cacheKey,
+          { people: merged, page: nextPage, hasMore: nextHasMore },
+          CACHE_TTL.SUGGESTIONS
+        )
+        return merged
+      })
       setPeoplePage(nextPage)
-      setPeopleHasMore(Boolean(res.data?.pagination?.has_more))
+      setPeopleHasMore(nextHasMore)
     } catch (err) {
       if (
         peopleRequestIdRef.current === reqId &&
@@ -720,9 +861,18 @@ export default function ExploreScreen() {
       setForYouPostsLoadingMore(true)
       const res = await getForYouPosts({ page: nextPage, limit: FOR_YOU_POSTS_LIMIT })
       const incoming = res.data?.posts ?? []
-      setForYouPosts((prev) => mergeUniqueById(prev, incoming))
+      const nextHasMore = Boolean(res.data?.pagination?.has_more)
+      setForYouPosts((prev) => {
+        const merged = mergeUniqueById(prev, incoming)
+        setCachedData(
+          'explore:for-you:posts',
+          { posts: merged, page: nextPage, hasMore: nextHasMore },
+          CACHE_TTL.EXPLORE_POSTS
+        )
+        return merged
+      })
       setForYouPostsPage(nextPage)
-      setForYouPostsHasMore(Boolean(res.data?.pagination?.has_more))
+      setForYouPostsHasMore(nextHasMore)
     } catch (err) {
       setForYouError(err.message || 'No se pudieron cargar más publicaciones.')
     } finally {
@@ -754,6 +904,8 @@ export default function ExploreScreen() {
       invalidateCache(SHARED_CACHE_KEYS.COMMUNITIES_ALL)
       invalidateCache(SHARED_CACHE_KEYS.COMMUNITIES_ME)
       invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
+      invalidateCache('explore:communities:q:')
+      invalidateCache(`community:detail:${id}`)
     } catch (err) {
       setCommunitiesError(err.message || 'No se pudo unir a la comunidad.')
     } finally {
@@ -791,6 +943,8 @@ export default function ExploreScreen() {
       invalidateCache(SHARED_CACHE_KEYS.COMMUNITIES_ALL)
       invalidateCache(SHARED_CACHE_KEYS.COMMUNITIES_ME)
       invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
+      invalidateCache('explore:communities:q:')
+      invalidateCache(`community:detail:${id}`)
     } catch (err) {
       setCommunitiesError(err.message || 'No se pudo abandonar la comunidad.')
     } finally {

@@ -16,7 +16,15 @@ import {
   updateCommunityImage
 } from '../../services/communityService'
 import { getPosts } from '../../services/postService'
-import { invalidateCache } from '../../utils/memoryCache'
+import {
+  CACHE_TTL,
+  SHARED_CACHE_KEYS,
+  fetchWithCache,
+  getCachedData,
+  invalidateCache,
+  setCachedData
+} from '../../utils/memoryCache'
+import { goBackSafely } from '../../utils/navigationContext'
 import { prepareAvatarFile } from '../../utils/imageOptimizer'
 import PostComposer from '../../Components/Post/PostComposer'
 import PostCard from '../../Components/Post/PostCard'
@@ -38,17 +46,22 @@ export default function CommunityDetailScreen() {
   const navigate = useNavigate()
   const { user: currentUser } = useAuth()
 
-  const [community, setCommunity] = useState(null)
+  const communityCacheKey = `community:detail:${community_id}`
+  const postsCacheKey = `community:posts:${community_id}`
+  const initialCommCache = getCachedData(communityCacheKey)?.data
+  const initialPostsCache = getCachedData(postsCacheKey)?.data
+
+  const [community, setCommunity] = useState(() => initialCommCache ?? null)
   const [membershipRole, setMembershipRole] = useState(null)
-  const [posts, setPosts] = useState([])
-  const [postsPage, setPostsPage] = useState(1)
-  const [hasMorePosts, setHasMorePosts] = useState(false)
+  const [posts, setPosts] = useState(() => initialPostsCache?.posts ?? [])
+  const [postsPage, setPostsPage] = useState(() => initialPostsCache?.page ?? 1)
+  const [hasMorePosts, setHasMorePosts] = useState(() => Boolean(initialPostsCache?.hasMore))
   const [loadingMorePosts, setLoadingMorePosts] = useState(false)
   const [members, setMembers] = useState([])
   const [membersForbidden, setMembersForbidden] = useState(false)
   const [membersError, setMembersError] = useState(null)
 
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !initialCommCache)
   const [error, setError] = useState(null)
   const [membershipBusy, setMembershipBusy] = useState(false)
   const [membershipError, setMembershipError] = useState(null)
@@ -99,34 +112,61 @@ export default function CommunityDetailScreen() {
 
   useEffect(() => {
     let isMounted = true
+    const detailKey = `community:detail:${community_id}`
+    const commPostsKey = `community:posts:${community_id}`
+    const cachedDetail = getCachedData(detailKey)?.data
+    const cachedPosts = getCachedData(commPostsKey)?.data
 
     async function loadCommunityDetail() {
       try {
-        setLoading(true)
+        if (!cachedDetail) setLoading(true)
         setError(null)
         setMembershipError(null)
 
-        const [commRes, myCommsRes, postsRes] = await Promise.all([
-          getCommunityById(community_id),
-          getMyCommunities(),
-          getPosts({ community_id, page: 1, limit: 20 }),
+        const [commData, myList, postsPayload] = await Promise.all([
+          fetchWithCache(
+            detailKey,
+            async () => {
+              const res = await getCommunityById(community_id)
+              return res.data?.community ?? null
+            },
+            { ttlMs: CACHE_TTL.COMMUNITIES }
+          ),
+          fetchWithCache(
+            SHARED_CACHE_KEYS.COMMUNITIES_ME,
+            async () => {
+              const res = await getMyCommunities()
+              return res.data?.communities ?? []
+            },
+            { ttlMs: CACHE_TTL.COMMUNITIES }
+          ),
+          fetchWithCache(
+            commPostsKey,
+            async () => {
+              const res = await getPosts({ community_id, page: 1, limit: 20 })
+              return {
+                posts: res.data?.posts ?? [],
+                page: 1,
+                hasMore: Boolean(res.data?.pagination?.has_more)
+              }
+            },
+            { ttlMs: CACHE_TTL.FEED }
+          ),
           loadMembers()
         ])
 
         if (!isMounted) return
 
-        const commData = commRes.data?.community ?? null
         setCommunity(commData)
 
-        const myList = myCommsRes.data?.communities ?? []
         const myMembership = myList.find((c) => c._id === community_id)
         setMembershipRole(myMembership ? myMembership.rol || 'user' : null)
 
-        setPosts(postsRes.data?.posts ?? [])
-        setPostsPage(1)
-        setHasMorePosts(Boolean(postsRes.data?.pagination?.has_more))
+        setPosts(postsPayload.posts)
+        setPostsPage(postsPayload.page ?? 1)
+        setHasMorePosts(postsPayload.hasMore)
       } catch (err) {
-        if (isMounted) {
+        if (isMounted && !cachedDetail && !cachedPosts) {
           setError(err.message || 'No se pudo cargar la comunidad.')
         }
       } finally {
@@ -184,12 +224,19 @@ export default function CommunityDetailScreen() {
       const nextPage = postsPage + 1
       const res = await getPosts({ community_id, page: nextPage, limit: 20 })
       const incoming = res.data?.posts ?? []
+      const nextHasMore = Boolean(res.data?.pagination?.has_more)
       setPosts((prev) => {
         const seen = new Set(prev.map((p) => p._id))
-        return [...prev, ...incoming.filter((p) => !seen.has(p._id))]
+        const merged = [...prev, ...incoming.filter((p) => !seen.has(p._id))]
+        setCachedData(
+          `community:posts:${community_id}`,
+          { posts: merged, page: nextPage, hasMore: nextHasMore },
+          CACHE_TTL.FEED
+        )
+        return merged
       })
       setPostsPage(nextPage)
-      setHasMorePosts(Boolean(res.data?.pagination?.has_more))
+      setHasMorePosts(nextHasMore)
     } catch {
       // Mantiene las publicaciones ya cargadas
     } finally {
@@ -363,10 +410,14 @@ export default function CommunityDetailScreen() {
 
   return (
     <section className='loop-page'>
-      <Link to='/communities' className='community-detail__back'>
+      <button
+        type='button'
+        className='community-detail__back'
+        onClick={() => goBackSafely(navigate, '/communities')}
+      >
         <ArrowLeft size={16} />
-        <span>Volver a Comunidades</span>
-      </Link>
+        <span>Volver</span>
+      </button>
 
       {loading && (
         <div className='loop-empty'>

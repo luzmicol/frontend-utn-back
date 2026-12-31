@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Plus, Search, Users } from 'lucide-react'
 import { getCommunities, getMyCommunities } from '../../services/communityService'
 import {
@@ -9,6 +10,7 @@ import {
   invalidateCache,
   setCachedData
 } from '../../utils/memoryCache'
+import { getScreenSnapshot, saveScreenSnapshot } from '../../utils/navigationContext'
 import CommunityCard from '../../Components/Community/CommunityCard'
 import CommunityForm from '../../Components/Community/CommunityForm'
 import Alert from '../../Components/Alert/Alert'
@@ -18,6 +20,8 @@ const COMMUNITIES_ALL_KEY = SHARED_CACHE_KEYS.COMMUNITIES_ALL
 const COMMUNITIES_ME_KEY = SHARED_CACHE_KEYS.COMMUNITIES_ME
 
 export default function CommunitiesScreen() {
+  const location = useLocation()
+  const initialSnapshot = getScreenSnapshot(location.key)
   const cachedAll = getCachedData(COMMUNITIES_ALL_KEY)?.data
   const cachedMe = getCachedData(COMMUNITIES_ME_KEY)?.data
   const [allCommunities, setAllCommunities] = useState(() => cachedAll ?? [])
@@ -25,9 +29,13 @@ export default function CommunitiesScreen() {
   const [loading, setLoading] = useState(() => !(cachedAll && cachedMe))
   const [error, setError] = useState(null)
 
-  const [activeTab, setActiveTab] = useState('all')
-  const [searchTerm, setSearchTerm] = useState('')
+  const [activeTab, setActiveTab] = useState(() => initialSnapshot?.activeTab || 'all')
+  const [searchTerm, setSearchTerm] = useState(() => initialSnapshot?.searchTerm || '')
   const [showCreateForm, setShowCreateForm] = useState(false)
+
+  useEffect(() => {
+    saveScreenSnapshot(location.key, { activeTab, searchTerm })
+  }, [location.key, activeTab, searchTerm])
 
   useEffect(() => {
     let isMounted = true

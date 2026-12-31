@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
+  ArrowLeft,
   Bookmark,
   Calendar,
   Camera,
@@ -46,8 +47,14 @@ import {
   SHARED_CACHE_KEYS,
   fetchWithCache,
   getCachedData,
-  invalidateCache
+  invalidateCache,
+  setCachedData
 } from '../../utils/memoryCache'
+import {
+  getScreenSnapshot,
+  goBackSafely,
+  saveScreenSnapshot
+} from '../../utils/navigationContext'
 import Avatar from '../../Components/UI/Avatar'
 import PostCard from '../../Components/Post/PostCard'
 import Alert from '../../Components/Alert/Alert'
@@ -121,8 +128,10 @@ function ProfilePostsSkeleton() {
 
 export default function ProfileScreen() {
   const { user_id } = useParams()
+  const location = useLocation()
   const navigate = useNavigate()
   const { user: currentUser, setUser, refreshUser } = useAuth()
+  const initialSnapshot = getScreenSnapshot(location.key)
 
   const isOwnRoute = !user_id
   const targetUserId = isOwnRoute ? currentUser?._id : user_id
@@ -177,8 +186,12 @@ export default function ProfileScreen() {
     })
   }, [isOwnRoute, targetUserId, currentUser?.muted_users])
 
-  const [activeTab, setActiveTab] = useState('posts')
+  const [activeTab, setActiveTab] = useState(() => initialSnapshot?.activeTab || 'posts')
   const [loadingProfile, setLoadingProfile] = useState(!isOwnRoute)
+
+  useEffect(() => {
+    saveScreenSnapshot(location.key, { activeTab })
+  }, [location.key, activeTab])
   const [loadingPosts, setLoadingPosts] = useState(true)
   const [error, setError] = useState(null)
   const [followBusy, setFollowBusy] = useState(false)
@@ -268,7 +281,8 @@ export default function ProfileScreen() {
       setError(null)
       setFollowError(null)
       setStartingMessage(false)
-      setActiveTab('posts')
+      const routeSnapshot = getScreenSnapshot(location.key)
+      setActiveTab(routeSnapshot?.activeTab || 'posts')
       setIsEditing(false)
       setEditSuccess(null)
       setReposts([])
@@ -295,7 +309,7 @@ export default function ProfileScreen() {
 
       if (cachedPosts) {
         setPosts(cachedPosts.posts)
-        setPostsPage(1)
+        setPostsPage(cachedPosts.page ?? 1)
         setHasMorePosts(cachedPosts.hasMore)
         setLoadingPosts(false)
       } else {
@@ -357,7 +371,7 @@ export default function ProfileScreen() {
         .then((postsPayload) => {
           if (!isMounted) return
           setPosts(postsPayload.posts)
-          setPostsPage(1)
+          setPostsPage(postsPayload.page ?? 1)
           setHasMorePosts(postsPayload.hasMore)
         })
         .catch(() => {
@@ -408,7 +422,7 @@ export default function ProfileScreen() {
     return () => {
       isMounted = false
     }
-  }, [targetUserId, isOwnRoute, currentUser?._id])
+  }, [targetUserId, isOwnRoute, currentUser?._id, location.key])
 
   // Sincronizacion liviana del perfil propio con currentUser sin recargar datos ni resetear pestaña/mensajes
   useEffect(() => {
@@ -744,12 +758,19 @@ export default function ProfileScreen() {
       const nextPage = postsPage + 1
       const res = await getPosts({ user_id: targetUserId, page: nextPage, limit: 20 })
       const incoming = res.data?.posts ?? []
+      const nextHasMore = Boolean(res.data?.pagination?.has_more)
       setPosts((prev) => {
         const seen = new Set(prev.map((p) => p._id))
-        return [...prev, ...incoming.filter((p) => !seen.has(p._id))]
+        const merged = [...prev, ...incoming.filter((p) => !seen.has(p._id))]
+        setCachedData(
+          `profile:posts:${targetUserId}`,
+          { posts: merged, page: nextPage, hasMore: nextHasMore },
+          CACHE_TTL.PROFILE
+        )
+        return merged
       })
       setPostsPage(nextPage)
-      setHasMorePosts(Boolean(res.data?.pagination?.has_more))
+      setHasMorePosts(nextHasMore)
     } catch {
       // Mantiene las publicaciones ya cargadas
     } finally {
@@ -833,6 +854,19 @@ export default function ProfileScreen() {
 
   return (
     <section className='loop-page profile-page'>
+      {!isOwnRoute && (
+        <div className='profile-page__nav'>
+          <button
+            type='button'
+            className='profile-page__back'
+            onClick={() => goBackSafely(navigate, '/')}
+          >
+            <ArrowLeft size={16} />
+            <span>Volver</span>
+          </button>
+        </div>
+      )}
+
       {loadingProfile && <ProfileHeroSkeleton />}
 
       {!loadingProfile && error && <Alert variant='error'>{error}</Alert>}

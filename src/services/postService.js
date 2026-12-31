@@ -4,8 +4,10 @@ import { invalidateCache } from '../utils/memoryCache'
 function invalidatePostRelatedCaches() {
   invalidateCache('feed:posts')
   invalidateCache('profile:posts:')
+  invalidateCache('community:posts:')
   invalidateCache('explore:for-you:posts')
   invalidateCache('explore:trending')
+  invalidateCache('explore:posts:q:')
 }
 
 export async function getPosts({ user_id, community_id, page, limit, fresh = false } = {}) {

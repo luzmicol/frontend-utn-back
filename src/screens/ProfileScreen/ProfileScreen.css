@@ -7,6 +7,32 @@
   gap: 18px;
 }
 
+.profile-page__nav {
+  display: flex;
+  align-items: center;
+}
+
+.profile-page__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--crystal-border, var(--border));
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-page__back:hover {
+  color: var(--text);
+  border-color: var(--primary-soft);
+}
+
 /* ---------- Hero Card (centrado en el Avatar, sin portada) ---------- */
 .profile-hero {
   position: relative;
