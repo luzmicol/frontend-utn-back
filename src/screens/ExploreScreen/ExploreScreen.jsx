@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { Flame, Search, Sparkles, UserCheck, UserPlus, Users } from 'lucide-react'
+import { Flame, Search, Sparkles, UserCheck, UserPlus, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { followUser, getUsers, unfollowUser } from '../../services/userService'
 import { getForYouPosts, getTrendingPosts } from '../../services/exploreService'
@@ -23,29 +23,32 @@ import {
   getScreenSnapshot,
   saveScreenSnapshot
 } from '../../utils/navigationContext'
+import {
+  DESKTOP_EXPLORE_TABS,
+  EXPLORE_SEARCH_FILTERS,
+  MOBILE_EXPLORE_TABS,
+  buildExploreSearchParams,
+  mapExploreTabForViewport,
+  resolveExploreInitialState
+} from '../../utils/navigationConfig'
+import {
+  SWIPE_BLOCKED_SELECTOR,
+  evaluateHorizontalSwipe,
+  hasScrollableHorizontalAncestor,
+  resolveNextTabId
+} from '../../utils/navigationGestures'
+import { useSlidingIndicator } from '../../hooks/useSlidingIndicator'
 import PostCard from '../../Components/Post/PostCard'
 import Avatar from '../../Components/UI/Avatar'
 import Alert from '../../Components/Alert/Alert'
 import './ExploreScreen.css'
-
-const TABS = [
-  { id: 'for_you', label: 'Para vos' },
-  { id: 'trending', label: 'Tendencias' },
-  { id: 'posts', label: 'Publicaciones' },
-  { id: 'people', label: 'Personas' },
-  { id: 'communities', label: 'Comunidades' }
-]
 
 const PEOPLE_PAGE_LIMIT = 15
 const TRENDING_PAGE_LIMIT = 15
 const FOR_YOU_PEOPLE_LIMIT = 4
 const FOR_YOU_COMMUNITIES_LIMIT = 3
 const FOR_YOU_POSTS_LIMIT = 15
-
-const SWIPE_MIN_X = 60
-const SWIPE_MAX_Y = 80
-const SWIPE_EDGE_MARGIN = 24
-const SWIPE_MAX_DURATION_MS = 600
+const ALL_PREVIEW_LIMIT = 4
 
 function mergeUniqueById(existing, incoming) {
   const seen = new Set(existing.map((item) => String(item._id)))
@@ -60,22 +63,177 @@ function mergeUniqueById(existing, incoming) {
   return merged
 }
 
-const VALID_TAB_IDS = new Set(TABS.map((t) => t.id))
+function getIsMobileViewport() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia('(max-width: 767px)').matches
+}
 
 export default function ExploreScreen() {
   const { user: currentUser } = useAuth()
   const currentUserId = currentUser?._id || null
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [isMobile, setIsMobile] = useState(getIsMobileViewport)
+
   const initialSnapshot = getScreenSnapshot(location.key)
+  const initialResolved = useMemo(
+    () =>
+      resolveExploreInitialState({
+        snapshot: initialSnapshot,
+        searchParams,
+        isMobile: getIsMobileViewport()
+      }),
+    // Solo se evalua en el montaje inicial de esta entrada de historial
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
   const initialQuery = (searchParams.get('q') || '').trim()
-  const urlTab = searchParams.get('tab')
-  const validUrlTab = VALID_TAB_IDS.has(urlTab) ? urlTab : null
 
-  const resolvedInitialTab =
-    initialSnapshot?.activeTab || validUrlTab || (initialQuery ? 'people' : 'for_you')
+  const [activeTab, setActiveTab] = useState(initialResolved.activeTab)
+  const [searchFilter, setSearchFilter] = useState(initialResolved.searchFilter)
+  const [unifiedSearchQuery, setUnifiedSearchQuery] = useState(initialResolved.searchQuery)
+  const [debouncedUnifiedQuery, setDebouncedUnifiedQuery] = useState(
+    initialResolved.searchQuery.trim()
+  )
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([initialResolved.activeTab]))
+  const [panelTransition, setPanelTransition] = useState({ dir: 'none', tick: 0 })
 
-  const [activeTab, setActiveTab] = useState(resolvedInitialTab)
+  const tabsNavRef = useRef(null)
+  const searchFiltersRef = useRef(null)
+  const visibleTabs = isMobile ? MOBILE_EXPLORE_TABS : DESKTOP_EXPLORE_TABS
+  const {
+    registerItem: registerTabItem,
+    indicatorStyle: tabsIndicatorStyle,
+    isReady: isTabsIndicatorReady
+  } = useSlidingIndicator({
+    containerRef: tabsNavRef,
+    activeKey: activeTab,
+    itemCount: visibleTabs.length,
+    insetX: 0,
+    insetY: 0
+  })
+  const {
+    registerItem: registerSearchFilterItem,
+    indicatorStyle: searchFilterIndicatorStyle,
+    isReady: isSearchFilterIndicatorReady
+  } = useSlidingIndicator({
+    containerRef: searchFiltersRef,
+    activeKey: isMobile && activeTab === 'search' ? searchFilter : null,
+    itemCount: EXPLORE_SEARCH_FILTERS.length,
+    insetX: 0,
+    insetY: 0
+  })
+
+  const unifiedSearchInputRef = useRef(null)
+  const exploreSectionRef = useRef(null)
+  const lastFocusTokenRef = useRef(null)
+
+  const selectTab = useCallback(
+    (nextTabId, { nextFilter = null } = {}) => {
+      const targetTab =
+        isMobile && ['posts', 'people', 'communities'].includes(nextTabId)
+          ? 'search'
+          : nextTabId
+      const targetFilter =
+        nextFilter ||
+        (isMobile && ['posts', 'people', 'communities'].includes(nextTabId)
+          ? nextTabId
+          : null)
+
+      if (targetFilter) {
+        setSearchFilter(targetFilter)
+      }
+
+      setVisitedTabs((prev) => {
+        if (prev.has(targetTab)) return prev
+        const next = new Set(prev)
+        next.add(targetTab)
+        return next
+      })
+
+      setActiveTab((prevTab) => {
+        if (prevTab === targetTab) return prevTab
+        const prevIdx = visibleTabs.findIndex((t) => t.id === prevTab)
+        const nextIdx = visibleTabs.findIndex((t) => t.id === targetTab)
+        const dir =
+          prevIdx !== -1 && nextIdx !== -1
+            ? nextIdx > prevIdx
+              ? 'forward'
+              : 'backward'
+            : 'none'
+        setPanelTransition((prev) => ({ dir, tick: prev.tick + 1 }))
+        return targetTab
+      })
+    },
+    [isMobile, visibleTabs]
+  )
+
+  // Escuchar cambios de viewport (movil <-> escritorio) conservando pestana y filtro
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const mediaQuery = window.matchMedia('(max-width: 767px)')
+    const handleChange = (event) => {
+      const nextIsMobile = event.matches
+      setIsMobile(nextIsMobile)
+      setActiveTab((prevTab) => {
+        const mapped = mapExploreTabForViewport({
+          activeTab: prevTab,
+          searchFilter,
+          toMobile: nextIsMobile
+        })
+        if (mapped.searchFilter !== searchFilter) {
+          setSearchFilter(mapped.searchFilter)
+        }
+        setVisitedTabs((prev) => {
+          if (prev.has(mapped.activeTab)) return prev
+          const next = new Set(prev)
+          next.add(mapped.activeTab)
+          return next
+        })
+        return mapped.activeTab
+      })
+    }
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleChange)
+      return () => mediaQuery.removeEventListener('change', handleChange)
+    }
+    mediaQuery.addListener(handleChange)
+    return () => mediaQuery.removeListener(handleChange)
+  }, [searchFilter])
+
+  // Acceso desde la lupa en movil: abrir Buscar y enfocar campo sin forzar si el navegador lo bloquea
+  useEffect(() => {
+    const focusToken = location.state?.focusSearch
+    if (!focusToken || lastFocusTokenRef.current === focusToken) return
+    lastFocusTokenRef.current = focusToken
+
+    if (isMobile) {
+      let innerRafId = null
+      const outerRafId = requestAnimationFrame(() => {
+        selectTab('search')
+        innerRafId = requestAnimationFrame(() => {
+          const input = unifiedSearchInputRef.current
+          if (!input) return
+          try {
+            input.focus({ preventScroll: true })
+          } catch {
+            try {
+              input.focus()
+            } catch {
+              // El navegador puede bloquear autofocus programatico; degradar silenciosamente
+            }
+          }
+        })
+      })
+      return () => {
+        cancelAnimationFrame(outerRafId)
+        if (innerRafId !== null) cancelAnimationFrame(innerRafId)
+      }
+    }
+    return undefined
+  }, [location.state?.focusSearch, isMobile, selectTab])
 
   // Estado de "Para vos"
   const [forYouPeople, setForYouPeople] = useState([])
@@ -100,7 +258,7 @@ export default function ExploreScreen() {
   // Estado de "Personas"
   const initialPeopleQuery =
     initialSnapshot?.peopleQuery ??
-    (resolvedInitialTab === 'people' ? initialQuery : '')
+    (initialResolved.activeTab === 'people' ? initialQuery : '')
   const [people, setPeople] = useState([])
   const [peoplePage, setPeoplePage] = useState(1)
   const [peopleHasMore, setPeopleHasMore] = useState(false)
@@ -116,7 +274,7 @@ export default function ExploreScreen() {
   // Estado de "Publicaciones" (busqueda real en backend)
   const initialPostsQuery =
     initialSnapshot?.postsSearchQuery ??
-    (resolvedInitialTab === 'posts' ? initialQuery : '')
+    (initialResolved.activeTab === 'posts' ? initialQuery : '')
   const [searchedPosts, setSearchedPosts] = useState([])
   const [postsSearchQuery, setPostsSearchQuery] = useState(initialPostsQuery)
   const [debouncedPostsQuery, setDebouncedPostsQuery] = useState(initialPostsQuery.trim())
@@ -125,12 +283,13 @@ export default function ExploreScreen() {
   const [postsSearchLoading, setPostsSearchLoading] = useState(false)
   const [postsSearchLoadingMore, setPostsSearchLoadingMore] = useState(false)
   const [postsSearchError, setPostsSearchError] = useState(null)
+  const postsLoadedQueryRef = useRef(null)
   const postsSearchReqIdRef = useRef(0)
 
   // Estado de "Comunidades" (busqueda real en backend)
   const initialCommunitiesQuery =
     initialSnapshot?.communitiesQuery ??
-    (resolvedInitialTab === 'communities' ? initialQuery : '')
+    (initialResolved.activeTab === 'communities' ? initialQuery : '')
   const [communities, setCommunities] = useState([])
   const [myCommunityIds, setMyCommunityIds] = useState(() => new Set())
   const [communitiesQuery, setCommunitiesQuery] = useState(initialCommunitiesQuery)
@@ -145,19 +304,49 @@ export default function ExploreScreen() {
   const communitiesLoadedQueryRef = useRef(null)
   const communitiesReqIdRef = useRef(0)
 
-  // Persistir snapshot de pantalla por location.key y reflejar tab/q en URL con replace: true
+  // Queries y visibilidad efectivos compartidos entre escritorio y pestana Buscar movil
+  const isMobileSearchMode = isMobile && activeTab === 'search'
+  const effectivePeopleActive =
+    (!isMobile && activeTab === 'people') ||
+    (isMobileSearchMode && (searchFilter === 'people' || searchFilter === 'all'))
+  const effectivePostsActive =
+    (!isMobile && activeTab === 'posts') ||
+    (isMobileSearchMode &&
+      (searchFilter === 'posts' || (searchFilter === 'all' && Boolean(debouncedUnifiedQuery))))
+  const effectiveCommunitiesActive =
+    (!isMobile && activeTab === 'communities') ||
+    (isMobileSearchMode && (searchFilter === 'communities' || searchFilter === 'all'))
+
+  const effectivePeopleQuery = isMobileSearchMode ? debouncedUnifiedQuery : debouncedPeopleQuery
+  const effectivePostsQuery = isMobileSearchMode ? debouncedUnifiedQuery : debouncedPostsQuery
+  const effectiveCommunitiesQuery = isMobileSearchMode
+    ? debouncedUnifiedQuery
+    : debouncedCommunitiesQuery
+
+  // Persistir snapshot de pantalla por location.key y reflejar tab/filter/q en URL con replace: true
   useEffect(() => {
     saveScreenSnapshot(location.key, {
       activeTab,
+      searchFilter,
+      searchQuery: unifiedSearchQuery,
       peopleQuery,
       postsSearchQuery,
       communitiesQuery
     })
-  }, [location.key, activeTab, peopleQuery, postsSearchQuery, communitiesQuery])
+  }, [
+    location.key,
+    activeTab,
+    searchFilter,
+    unifiedSearchQuery,
+    peopleQuery,
+    postsSearchQuery,
+    communitiesQuery
+  ])
 
   useEffect(() => {
-    const activeQuery =
-      activeTab === 'people'
+    const activeQuery = isMobileSearchMode
+      ? debouncedUnifiedQuery
+      : activeTab === 'people'
         ? debouncedPeopleQuery
         : activeTab === 'posts'
           ? debouncedPostsQuery
@@ -165,19 +354,32 @@ export default function ExploreScreen() {
             ? debouncedCommunitiesQuery
             : ''
 
+    const nextParams = buildExploreSearchParams({
+      activeTab,
+      searchFilter,
+      query: activeQuery,
+      isMobile
+    })
+
     const currentUrlTab = searchParams.get('tab') || ''
+    const currentUrlFilter = searchParams.get('filter') || ''
     const currentUrlQ = searchParams.get('q') || ''
-    const desiredTab = activeTab === 'for_you' && !activeQuery ? '' : activeTab
-    const desiredQ = activeQuery
 
-    if (currentUrlTab === desiredTab && currentUrlQ === desiredQ) return
+    if (
+      currentUrlTab === (nextParams.get('tab') || '') &&
+      currentUrlFilter === (nextParams.get('filter') || '') &&
+      currentUrlQ === (nextParams.get('q') || '')
+    ) {
+      return
+    }
 
-    const nextParams = new URLSearchParams()
-    if (desiredTab) nextParams.set('tab', desiredTab)
-    if (desiredQ) nextParams.set('q', desiredQ)
     setSearchParams(nextParams, { replace: true })
   }, [
     activeTab,
+    searchFilter,
+    isMobile,
+    isMobileSearchMode,
+    debouncedUnifiedQuery,
     debouncedPeopleQuery,
     debouncedPostsQuery,
     debouncedCommunitiesQuery,
@@ -201,13 +403,14 @@ export default function ExploreScreen() {
   function handleRetryTab(tabId) {
     if (tabId === 'for_you') forYouLoadedRef.current = false
     if (tabId === 'trending') trendingLoadedRef.current = false
+    if (tabId === 'posts') postsLoadedQueryRef.current = null
     if (tabId === 'people') peopleLoadedQueryRef.current = null
     if (tabId === 'communities') communitiesLoadedQueryRef.current = null
     setRetryTick((prev) => ({ ...prev, [tabId]: prev[tabId] + 1 }))
   }
 
   function handleSwipeTouchStart(event) {
-    if (typeof window === 'undefined' || !window.matchMedia('(max-width: 767px)').matches) {
+    if (!isMobile) {
       swipeStartRef.current = null
       return
     }
@@ -215,18 +418,17 @@ export default function ExploreScreen() {
       swipeStartRef.current = null
       return
     }
-    if (event.target?.closest?.('input, textarea, select')) {
+    const target = event.target
+    const isInteractiveTarget = Boolean(target?.closest?.(SWIPE_BLOCKED_SELECTOR))
+    const hasHorizontalScrollParent = hasScrollableHorizontalAncestor(
+      target,
+      exploreSectionRef.current
+    )
+    if (isInteractiveTarget || hasHorizontalScrollParent) {
       swipeStartRef.current = null
       return
     }
     const touch = event.touches[0]
-    if (
-      touch.clientX < SWIPE_EDGE_MARGIN ||
-      touch.clientX > window.innerWidth - SWIPE_EDGE_MARGIN
-    ) {
-      swipeStartRef.current = null
-      return
-    }
     swipeStartRef.current = {
       x: touch.clientX,
       y: touch.clientY,
@@ -237,30 +439,22 @@ export default function ExploreScreen() {
   function handleSwipeTouchEnd(event) {
     const start = swipeStartRef.current
     swipeStartRef.current = null
-    if (!start || event.changedTouches.length !== 1) return
-
-    const elapsed = Date.now() - start.time
-    if (elapsed > SWIPE_MAX_DURATION_MS) return
+    if (!start || !isMobile || event.changedTouches.length !== 1) return
 
     const touch = event.changedTouches[0]
-    const dx = touch.clientX - start.x
-    const dy = touch.clientY - start.y
+    const direction = evaluateHorizontalSwipe({
+      startX: start.x,
+      startY: start.y,
+      endX: touch.clientX,
+      endY: touch.clientY,
+      elapsedMs: Date.now() - start.time,
+      viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 0
+    })
+    if (!direction) return
 
-    if (
-      Math.abs(dx) < SWIPE_MIN_X ||
-      Math.abs(dy) > SWIPE_MAX_Y ||
-      Math.abs(dx) <= Math.abs(dy) * 1.5
-    ) {
-      return
-    }
-
-    const currentIndex = TABS.findIndex((t) => t.id === activeTab)
-    if (currentIndex === -1) return
-
-    if (dx < 0 && currentIndex < TABS.length - 1) {
-      setActiveTab(TABS[currentIndex + 1].id)
-    } else if (dx > 0 && currentIndex > 0) {
-      setActiveTab(TABS[currentIndex - 1].id)
+    const nextTabId = resolveNextTabId(visibleTabs, activeTab, direction)
+    if (nextTabId) {
+      selectTab(nextTabId)
     }
   }
 
@@ -268,17 +462,52 @@ export default function ExploreScreen() {
     swipeStartRef.current = null
   }
 
-  // Debounce de busqueda en Personas
+  function handleTabListKeyDown(event) {
+    const currentIndex = visibleTabs.findIndex((t) => t.id === activeTab)
+    if (currentIndex === -1) return
+    let targetIndex = null
+    if (event.key === 'ArrowRight') {
+      targetIndex = (currentIndex + 1) % visibleTabs.length
+    } else if (event.key === 'ArrowLeft') {
+      targetIndex = (currentIndex - 1 + visibleTabs.length) % visibleTabs.length
+    } else if (event.key === 'Home') {
+      targetIndex = 0
+    } else if (event.key === 'End') {
+      targetIndex = visibleTabs.length - 1
+    }
+    if (targetIndex === null) return
+    event.preventDefault()
+    const nextTab = visibleTabs[targetIndex]
+    selectTab(nextTab.id)
+    const button = document.getElementById(`explore-tab-${nextTab.id}`)
+    button?.focus?.()
+  }
+
+  // Debounce de busqueda unificada en movil
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = unifiedSearchQuery.trim()
+      setDebouncedUnifiedQuery(next)
+      if (isMobileSearchMode) {
+        latestPeopleQueryRef.current = next
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [unifiedSearchQuery, isMobileSearchMode])
+
+  // Debounce de busqueda en Personas (escritorio)
   useEffect(() => {
     const timer = setTimeout(() => {
       const next = peopleQuery.trim()
-      latestPeopleQueryRef.current = next
+      if (!isMobileSearchMode) {
+        latestPeopleQueryRef.current = next
+      }
       setDebouncedPeopleQuery(next)
     }, 300)
     return () => clearTimeout(timer)
-  }, [peopleQuery])
+  }, [peopleQuery, isMobileSearchMode])
 
-  // Debounce de busqueda en Publicaciones
+  // Debounce de busqueda en Publicaciones (escritorio)
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedPostsQuery(postsSearchQuery.trim())
@@ -286,7 +515,7 @@ export default function ExploreScreen() {
     return () => clearTimeout(timer)
   }, [postsSearchQuery])
 
-  // Debounce de busqueda en Comunidades
+  // Debounce de busqueda en Comunidades (escritorio)
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedCommunitiesQuery(communitiesQuery.trim())
@@ -471,11 +700,11 @@ export default function ExploreScreen() {
 
   // Carga de "Personas" (paginada y con busqueda en backend)
   useEffect(() => {
-    if (activeTab !== 'people') return
-    if (peopleLoadedQueryRef.current === debouncedPeopleQuery) return
+    if (!effectivePeopleActive) return
+    if (peopleLoadedQueryRef.current === effectivePeopleQuery) return
     let isMounted = true
     const reqId = ++peopleRequestIdRef.current
-    const requestQuery = debouncedPeopleQuery
+    const requestQuery = effectivePeopleQuery
     const isDefaultQuery = requestQuery === ''
     const force = retryTick.people > 0
     const peopleCacheKey = isDefaultQuery
@@ -539,16 +768,18 @@ export default function ExploreScreen() {
     return () => {
       isMounted = false
     }
-  }, [activeTab, debouncedPeopleQuery, currentUserId, retryTick.people])
+  }, [effectivePeopleActive, effectivePeopleQuery, currentUserId, retryTick.people])
 
   // Busqueda real de "Publicaciones" en backend
   useEffect(() => {
-    if (activeTab !== 'posts') return
+    if (!effectivePostsActive) return
+    const query = effectivePostsQuery
+    const force = retryTick.posts > 0
+    if (!force && postsLoadedQueryRef.current === query) return
     let isMounted = true
     const reqId = ++postsSearchReqIdRef.current
-    const force = retryTick.posts > 0
-    const postsSearchKey = `explore:posts:q:${debouncedPostsQuery}`
-    const cachedSearch = debouncedPostsQuery && !force ? getCachedData(postsSearchKey)?.data : null
+    const postsSearchKey = `explore:posts:q:${query}`
+    const cachedSearch = query && !force ? getCachedData(postsSearchKey)?.data : null
 
     if (cachedSearch) {
       Promise.resolve().then(() => {
@@ -560,11 +791,12 @@ export default function ExploreScreen() {
     }
 
     async function runPostSearch() {
-      if (!debouncedPostsQuery) {
+      if (!query) {
         setSearchedPosts([])
         setPostsSearchHasMore(false)
         setPostsSearchError(null)
         setPostsSearchLoading(false)
+        postsLoadedQueryRef.current = ''
         return
       }
       try {
@@ -575,7 +807,7 @@ export default function ExploreScreen() {
         const payload = await fetchWithCache(
           postsSearchKey,
           async () => {
-            const res = await searchPosts({ q: debouncedPostsQuery, page: 1, limit: 15 })
+            const res = await searchPosts({ q: query, page: 1, limit: 15 })
             return {
               posts: res.data?.posts ?? [],
               page: 1,
@@ -588,6 +820,7 @@ export default function ExploreScreen() {
         setSearchedPosts(payload.posts)
         setPostsSearchPage(payload.page ?? 1)
         setPostsSearchHasMore(payload.hasMore)
+        postsLoadedQueryRef.current = query
       } catch (err) {
         if (isMounted && postsSearchReqIdRef.current === reqId && !cachedSearch) {
           setPostsSearchError(err?.message || 'No se pudieron buscar publicaciones.')
@@ -601,12 +834,12 @@ export default function ExploreScreen() {
 
     runPostSearch()
     return () => { isMounted = false }
-  }, [activeTab, debouncedPostsQuery, retryTick.posts])
+  }, [effectivePostsActive, effectivePostsQuery, retryTick.posts])
 
   // Carga y busqueda real de "Comunidades" en backend
   useEffect(() => {
-    if (activeTab !== 'communities') return
-    const query = debouncedCommunitiesQuery
+    if (!effectiveCommunitiesActive) return
+    const query = effectiveCommunitiesQuery
     const force = retryTick.communities > 0
     if (!force && communitiesLoadedQueryRef.current === query) return
     let isMounted = true
@@ -673,19 +906,20 @@ export default function ExploreScreen() {
     return () => {
       isMounted = false
     }
-  }, [activeTab, debouncedCommunitiesQuery, retryTick.communities])
+  }, [effectiveCommunitiesActive, effectiveCommunitiesQuery, retryTick.communities])
 
   async function handleLoadMoreSearchedPosts() {
-    if (postsSearchLoadingMore || !postsSearchHasMore || !debouncedPostsQuery) return
+    const activeQuery = effectivePostsQuery
+    if (postsSearchLoadingMore || !postsSearchHasMore || !activeQuery) return
     const nextPage = postsSearchPage + 1
     try {
       setPostsSearchLoadingMore(true)
-      const res = await searchPosts({ q: debouncedPostsQuery, page: nextPage, limit: 15 })
+      const res = await searchPosts({ q: activeQuery, page: nextPage, limit: 15 })
       const nextHasMore = Boolean(res.data?.pagination?.has_more)
       setSearchedPosts((prev) => {
         const merged = mergeUniqueById(prev, res.data?.posts ?? [])
         setCachedData(
-          `explore:posts:q:${debouncedPostsQuery}`,
+          `explore:posts:q:${activeQuery}`,
           { posts: merged, page: nextPage, hasMore: nextHasMore },
           CACHE_TTL.EXPLORE_POSTS
         )
@@ -702,15 +936,16 @@ export default function ExploreScreen() {
 
   async function handleLoadMoreCommunities() {
     if (communitiesLoadingMore || !communitiesHasMore) return
+    const activeQuery = effectiveCommunitiesQuery
     const nextPage = communitiesPage + 1
     try {
       setCommunitiesLoadingMore(true)
-      const res = await getCommunities({ q: debouncedCommunitiesQuery, page: nextPage, limit: 20 })
+      const res = await getCommunities({ q: activeQuery, page: nextPage, limit: 20 })
       const nextHasMore = Boolean(res.data?.pagination?.has_more)
       setCommunities((prev) => {
         const merged = mergeUniqueById(prev, res.data?.communities ?? [])
         setCachedData(
-          `explore:communities:q:${debouncedCommunitiesQuery}`,
+          `explore:communities:q:${activeQuery}`,
           { communities: merged, page: nextPage, hasMore: nextHasMore },
           CACHE_TTL.COMMUNITIES
         )
@@ -754,7 +989,7 @@ export default function ExploreScreen() {
   async function handleLoadMorePeople() {
     if (peopleLoadingMore || !peopleHasMore) return
     const nextPage = peoplePage + 1
-    const requestQuery = debouncedPeopleQuery
+    const requestQuery = effectivePeopleQuery
     const reqId = ++peopleRequestIdRef.current
     try {
       setPeopleLoadingMore(true)
@@ -1093,8 +1328,346 @@ export default function ExploreScreen() {
     )
   }
 
+  function renderPeopleResults({ queryText, onClear }) {
+    return (
+      <>
+        {peopleLoading && (
+          <div className='loop-empty'>
+            <p className='loop-empty__text'>Buscando personas...</p>
+          </div>
+        )}
+
+        {!peopleLoading && peopleError && (
+          <div className='explore-error-box'>
+            <Alert variant='error'>{peopleError}</Alert>
+            <button
+              type='button'
+              className='explore-retry-btn'
+              onClick={() => handleRetryTab('people')}
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+
+        {!peopleLoading && !peopleError && people.length === 0 && (
+          <div className='loop-empty'>
+            <span className='loop-empty__icon' aria-hidden='true'>
+              <Users size={22} />
+            </span>
+            <h2 className='loop-empty__title'>
+              {queryText
+                ? 'No encontramos personas con ese nombre'
+                : 'No hay personas para mostrar'}
+            </h2>
+            <p className='loop-empty__text'>
+              {queryText
+                ? `Probá con otro término o revisá si «${queryText}» está bien escrito.`
+                : 'Cuando haya nuevos perfiles públicos disponibles aparecerán acá.'}
+            </p>
+            {queryText && (
+              <button
+                type='button'
+                className='explore-retry-btn'
+                onClick={onClear}
+              >
+                Limpiar búsqueda
+              </button>
+            )}
+          </div>
+        )}
+
+        {!peopleLoading && people.length > 0 && (
+          <>
+            <ul className='explore-list'>{people.map(renderPersonCard)}</ul>
+            {peopleHasMore && (
+              <button
+                type='button'
+                className='explore-load-more'
+                disabled={peopleLoadingMore}
+                onClick={handleLoadMorePeople}
+              >
+                {peopleLoadingMore ? 'Cargando...' : 'Cargar más'}
+              </button>
+            )}
+          </>
+        )}
+      </>
+    )
+  }
+
+  function renderPostsResults({ queryText, onClear }) {
+    return (
+      <>
+        {!queryText && (
+          <div className='loop-empty'>
+            <span className='loop-empty__icon' aria-hidden='true'>
+              <Search size={22} />
+            </span>
+            <h2 className='loop-empty__title'>Buscá publicaciones en LOOP</h2>
+            <p className='loop-empty__text'>
+              Escribí una palabra clave o frase para encontrar publicaciones relevantes.
+            </p>
+          </div>
+        )}
+
+        {queryText && postsSearchLoading && (
+          <div className='loop-empty'>
+            <p className='loop-empty__text'>Buscando publicaciones...</p>
+          </div>
+        )}
+
+        {queryText && !postsSearchLoading && postsSearchError && (
+          <div className='explore-error-box'>
+            <Alert variant='error'>{postsSearchError}</Alert>
+            <button
+              type='button'
+              className='explore-retry-btn'
+              onClick={() => handleRetryTab('posts')}
+            >
+              Intentar nuevamente
+            </button>
+          </div>
+        )}
+
+        {queryText && !postsSearchLoading && !postsSearchError && searchedPosts.length === 0 && (
+          <div className='loop-empty'>
+            <span className='loop-empty__icon' aria-hidden='true'>
+              <Search size={22} />
+            </span>
+            <h2 className='loop-empty__title'>Sin publicaciones coincidentes</h2>
+            <p className='loop-empty__text'>
+              No encontramos publicaciones para «{queryText}». Probá con otro término.
+            </p>
+            <button
+              type='button'
+              className='explore-retry-btn'
+              onClick={onClear}
+            >
+              Limpiar búsqueda
+            </button>
+          </div>
+        )}
+
+        {queryText && !postsSearchLoading && searchedPosts.length > 0 && (
+          <div className='explore-posts'>
+            {searchedPosts.map((post, idx) => (
+              <PostCard
+                key={post._id}
+                post={post}
+                viewerPosts={searchedPosts}
+                viewerIndex={idx}
+                onPostUpdated={handlePostUpdated}
+                onPostDeleted={handlePostDeleted}
+              />
+            ))}
+            {postsSearchHasMore && (
+              <button
+                type='button'
+                className='explore-load-more'
+                onClick={handleLoadMoreSearchedPosts}
+                disabled={postsSearchLoadingMore}
+              >
+                {postsSearchLoadingMore ? 'Cargando más...' : 'Cargar más publicaciones'}
+              </button>
+            )}
+          </div>
+        )}
+      </>
+    )
+  }
+
+  function renderCommunitiesResults({ queryText, onClear }) {
+    return (
+      <>
+        {communitiesLoading && (
+          <div className='loop-empty'>
+            <p className='loop-empty__text'>Cargando comunidades...</p>
+          </div>
+        )}
+
+        {!communitiesLoading && communitiesError && (
+          <div className='explore-error-box'>
+            <Alert variant='error'>{communitiesError}</Alert>
+            <button
+              type='button'
+              className='explore-retry-btn'
+              onClick={() => handleRetryTab('communities')}
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+
+        {!communitiesLoading && !communitiesError && communities.length === 0 && (
+          <div className='loop-empty'>
+            <span className='loop-empty__icon' aria-hidden='true'>
+              <Sparkles size={22} />
+            </span>
+            <h2 className='loop-empty__title'>
+              {queryText
+                ? 'No encontramos comunidades con ese criterio'
+                : 'Todavía no hay comunidades disponibles'}
+            </h2>
+            <p className='loop-empty__text'>
+              {queryText
+                ? `Probá con otro término para «${queryText}» o explorá todas las comunidades.`
+                : 'Cuando se creen espacios públicos en LOOP aparecerán acá.'}
+            </p>
+            {queryText && (
+              <button
+                type='button'
+                className='explore-retry-btn'
+                onClick={onClear}
+              >
+                Limpiar búsqueda
+              </button>
+            )}
+          </div>
+        )}
+
+        {!communitiesLoading && communities.length > 0 && (
+          <>
+            <ul className='explore-list'>{communities.map(renderCommunityCard)}</ul>
+            {communitiesHasMore && (
+              <button
+                type='button'
+                className='explore-load-more'
+                onClick={handleLoadMoreCommunities}
+                disabled={communitiesLoadingMore}
+              >
+                {communitiesLoadingMore ? 'Cargando más...' : 'Cargar más comunidades'}
+              </button>
+            )}
+          </>
+        )}
+      </>
+    )
+  }
+
+  function renderUnifiedAllResults() {
+    const trimmed = debouncedUnifiedQuery
+    const isAnyLoading =
+      peopleLoading || communitiesLoading || (Boolean(trimmed) && postsSearchLoading)
+    const previewPeople = people.slice(0, ALL_PREVIEW_LIMIT)
+    const previewCommunities = communities.slice(0, ALL_PREVIEW_LIMIT)
+    const previewPosts = trimmed ? searchedPosts.slice(0, ALL_PREVIEW_LIMIT) : []
+    const hasAnyResult =
+      previewPeople.length > 0 || previewCommunities.length > 0 || previewPosts.length > 0
+
+    if (isAnyLoading && !hasAnyResult) {
+      return (
+        <div className='loop-empty'>
+          <p className='loop-empty__text'>
+            {trimmed ? `Buscando «${trimmed}» en LOOP...` : 'Cargando espacios y personas...'}
+          </p>
+        </div>
+      )
+    }
+
+    if (trimmed && !isAnyLoading && !hasAnyResult) {
+      return (
+        <div className='loop-empty'>
+          <span className='loop-empty__icon' aria-hidden='true'>
+            <Search size={22} />
+          </span>
+          <h2 className='loop-empty__title'>Sin resultados para «{trimmed}»</h2>
+          <p className='loop-empty__text'>
+            Probá con otro término o cambiá el filtro para buscar publicaciones, personas o comunidades.
+          </p>
+          <button
+            type='button'
+            className='explore-retry-btn'
+            onClick={() => setUnifiedSearchQuery('')}
+          >
+            Limpiar búsqueda
+          </button>
+        </div>
+      )
+    }
+
+    return (
+      <>
+        {!trimmed && (
+          <div className='explore-search-hint'>
+            <p className='explore-search-hint__text'>
+              Buscá publicaciones, personas o comunidades en un mismo lugar, o explorá los espacios destacados.
+            </p>
+          </div>
+        )}
+
+        {previewCommunities.length > 0 && (
+          <section className='explore-section'>
+            <div className='explore-section__header'>
+              <h2 className='explore-section__title'>Comunidades</h2>
+              <button
+                type='button'
+                className='explore-section__more'
+                onClick={() => setSearchFilter('communities')}
+              >
+                Ver todas
+              </button>
+            </div>
+            <ul className='explore-list'>{previewCommunities.map(renderCommunityCard)}</ul>
+          </section>
+        )}
+
+        {previewPeople.length > 0 && (
+          <section className='explore-section'>
+            <div className='explore-section__header'>
+              <h2 className='explore-section__title'>Personas</h2>
+              <button
+                type='button'
+                className='explore-section__more'
+                onClick={() => setSearchFilter('people')}
+              >
+                Ver más
+              </button>
+            </div>
+            <ul className='explore-list'>{previewPeople.map(renderPersonCard)}</ul>
+          </section>
+        )}
+
+        {trimmed && previewPosts.length > 0 && (
+          <section className='explore-section'>
+            <div className='explore-section__header'>
+              <h2 className='explore-section__title'>Publicaciones</h2>
+              <button
+                type='button'
+                className='explore-section__more'
+                onClick={() => setSearchFilter('posts')}
+              >
+                Ver todas
+              </button>
+            </div>
+            <div className='explore-posts'>
+              {previewPosts.map((post, idx) => (
+                <PostCard
+                  key={post._id}
+                  post={post}
+                  viewerPosts={previewPosts}
+                  viewerIndex={idx}
+                  onPostUpdated={handlePostUpdated}
+                  onPostDeleted={handlePostDeleted}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+      </>
+    )
+  }
+
+  const panelMotionClass =
+    panelTransition.dir === 'forward'
+      ? ' explore-panel--enter-forward'
+      : panelTransition.dir === 'backward'
+        ? ' explore-panel--enter-backward'
+        : ''
+
   return (
     <section
+      ref={exploreSectionRef}
       className='loop-page explore-page'
       onTouchStart={handleSwipeTouchStart}
       onTouchEnd={handleSwipeTouchEnd}
@@ -1107,17 +1680,33 @@ export default function ExploreScreen() {
         </p>
       </header>
 
-      <nav className='explore-tabs' role='tablist' aria-label='Categorías de Explorar'>
-        {TABS.map((tab) => {
+      <nav
+        ref={tabsNavRef}
+        className={`explore-tabs${isMobile ? ' explore-tabs--mobile' : ''}`}
+        data-indicator-ready={isTabsIndicatorReady ? 'true' : 'false'}
+        role='tablist'
+        aria-label='Categorías de Explorar'
+        onKeyDown={handleTabListKeyDown}
+      >
+        <span
+          className='explore-tabs__indicator'
+          style={tabsIndicatorStyle}
+          aria-hidden='true'
+        />
+        {visibleTabs.map((tab) => {
           const isActive = activeTab === tab.id
           return (
             <button
               key={tab.id}
+              id={`explore-tab-${tab.id}`}
+              ref={registerTabItem(tab.id)}
               type='button'
               role='tab'
               aria-selected={isActive}
+              aria-controls={`explore-panel-${tab.id}`}
+              tabIndex={isActive ? 0 : -1}
               className={`explore-tab${isActive ? ' explore-tab--active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
             >
               {tab.label}
             </button>
@@ -1126,8 +1715,14 @@ export default function ExploreScreen() {
       </nav>
 
       {/* PESTAÑA: PARA VOS */}
-      {activeTab === 'for_you' && (
-        <div className='explore-panel' role='tabpanel'>
+      {visitedTabs.has('for_you') && (
+        <div
+          id='explore-panel-for_you'
+          role='tabpanel'
+          aria-labelledby='explore-tab-for_you'
+          hidden={activeTab !== 'for_you'}
+          className={`explore-panel${activeTab === 'for_you' ? panelMotionClass : ''}`}
+        >
           {forYouLoading && (
             <div className='loop-empty'>
               <p className='loop-empty__text'>Cargando recomendaciones...</p>
@@ -1170,7 +1765,7 @@ export default function ExploreScreen() {
                         <button
                           type='button'
                           className='explore-section__more'
-                          onClick={() => setActiveTab('people')}
+                          onClick={() => selectTab('people')}
                         >
                           Ver más
                         </button>
@@ -1188,7 +1783,7 @@ export default function ExploreScreen() {
                         <button
                           type='button'
                           className='explore-section__more'
-                          onClick={() => setActiveTab('communities')}
+                          onClick={() => selectTab('communities')}
                         >
                           Ver más
                         </button>
@@ -1206,7 +1801,7 @@ export default function ExploreScreen() {
                         <button
                           type='button'
                           className='explore-section__more'
-                          onClick={() => setActiveTab('trending')}
+                          onClick={() => selectTab('trending')}
                         >
                           Ver más
                         </button>
@@ -1243,8 +1838,14 @@ export default function ExploreScreen() {
       )}
 
       {/* PESTAÑA: TENDENCIAS */}
-      {activeTab === 'trending' && (
-        <div className='explore-panel' role='tabpanel'>
+      {visitedTabs.has('trending') && (
+        <div
+          id='explore-panel-trending'
+          role='tabpanel'
+          aria-labelledby='explore-tab-trending'
+          hidden={activeTab !== 'trending'}
+          className={`explore-panel${activeTab === 'trending' ? panelMotionClass : ''}`}
+        >
           {trendingLoading && (
             <div className='loop-empty'>
               <p className='loop-empty__text'>Cargando tendencias...</p>
@@ -1276,7 +1877,7 @@ export default function ExploreScreen() {
               <button
                 type='button'
                 className='explore-retry-btn'
-                onClick={() => setActiveTab('for_you')}
+                onClick={() => selectTab('for_you')}
               >
                 Ver Para vos
               </button>
@@ -1312,9 +1913,100 @@ export default function ExploreScreen() {
         </div>
       )}
 
-      {/* PESTAÑA: PERSONAS */}
-      {activeTab === 'people' && (
-        <div className='explore-panel' role='tabpanel'>
+      {/* PESTAÑA MÓVIL: BUSCAR (CON FILTROS INTEGRADOS) */}
+      {isMobile && visitedTabs.has('search') && (
+        <div
+          id='explore-panel-search'
+          role='tabpanel'
+          aria-labelledby='explore-tab-search'
+          hidden={activeTab !== 'search'}
+          className={`explore-panel${activeTab === 'search' ? panelMotionClass : ''}`}
+        >
+          <div className='explore-search'>
+            <Search size={16} className='explore-search__icon' aria-hidden='true' />
+            <input
+              ref={unifiedSearchInputRef}
+              id='explore-unified-search'
+              name='explore_unified_search'
+              type='search'
+              className='explore-search__input explore-search__input--clearable'
+              placeholder='Buscar publicaciones, personas o comunidades...'
+              value={unifiedSearchQuery}
+              onChange={(e) => setUnifiedSearchQuery(e.target.value)}
+              aria-label='Buscar en Explorar'
+            />
+            {unifiedSearchQuery && (
+              <button
+                type='button'
+                className='explore-search__clear'
+                onClick={() => {
+                  setUnifiedSearchQuery('')
+                  unifiedSearchInputRef.current?.focus?.()
+                }}
+                aria-label='Limpiar búsqueda'
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div
+            ref={searchFiltersRef}
+            className='explore-search-filters'
+            data-indicator-ready={isSearchFilterIndicatorReady ? 'true' : 'false'}
+            role='group'
+            aria-label='Filtros de búsqueda'
+          >
+            <span
+              className='explore-search-filters__indicator'
+              style={searchFilterIndicatorStyle}
+              aria-hidden='true'
+            />
+            {EXPLORE_SEARCH_FILTERS.map((filter) => {
+              const isSelected = searchFilter === filter.id
+              return (
+                <button
+                  key={filter.id}
+                  ref={registerSearchFilterItem(filter.id)}
+                  type='button'
+                  aria-pressed={isSelected}
+                  className={`explore-search-filter${isSelected ? ' explore-search-filter--active' : ''}`}
+                  onClick={() => setSearchFilter(filter.id)}
+                >
+                  {filter.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {searchFilter === 'all' && renderUnifiedAllResults()}
+          {searchFilter === 'posts' &&
+            renderPostsResults({
+              queryText: debouncedUnifiedQuery,
+              onClear: () => setUnifiedSearchQuery('')
+            })}
+          {searchFilter === 'people' &&
+            renderPeopleResults({
+              queryText: debouncedUnifiedQuery,
+              onClear: () => setUnifiedSearchQuery('')
+            })}
+          {searchFilter === 'communities' &&
+            renderCommunitiesResults({
+              queryText: debouncedUnifiedQuery,
+              onClear: () => setUnifiedSearchQuery('')
+            })}
+        </div>
+      )}
+
+      {/* PESTAÑA ESCRITORIO: PERSONAS */}
+      {!isMobile && visitedTabs.has('people') && (
+        <div
+          id='explore-panel-people'
+          role='tabpanel'
+          aria-labelledby='explore-tab-people'
+          hidden={activeTab !== 'people'}
+          className={`explore-panel${activeTab === 'people' ? panelMotionClass : ''}`}
+        >
           <div className='explore-search'>
             <Search size={16} className='explore-search__icon' aria-hidden='true' />
             <input
@@ -1329,73 +2021,22 @@ export default function ExploreScreen() {
             />
           </div>
 
-          {peopleLoading && (
-            <div className='loop-empty'>
-              <p className='loop-empty__text'>Buscando personas...</p>
-            </div>
-          )}
-
-          {!peopleLoading && peopleError && (
-            <div className='explore-error-box'>
-              <Alert variant='error'>{peopleError}</Alert>
-              <button
-                type='button'
-                className='explore-retry-btn'
-                onClick={() => handleRetryTab('people')}
-              >
-                Reintentar
-              </button>
-            </div>
-          )}
-
-          {!peopleLoading && !peopleError && people.length === 0 && (
-            <div className='loop-empty'>
-              <span className='loop-empty__icon' aria-hidden='true'>
-                <Users size={22} />
-              </span>
-              <h2 className='loop-empty__title'>
-                {debouncedPeopleQuery
-                  ? 'No encontramos personas con ese nombre'
-                  : 'No hay personas para mostrar'}
-              </h2>
-              <p className='loop-empty__text'>
-                {debouncedPeopleQuery
-                  ? `Probá con otro término o revisá si «${debouncedPeopleQuery}» está bien escrito.`
-                  : 'Cuando haya nuevos perfiles públicos disponibles aparecerán acá.'}
-              </p>
-              {debouncedPeopleQuery && (
-                <button
-                  type='button'
-                  className='explore-retry-btn'
-                  onClick={() => setPeopleQuery('')}
-                >
-                  Limpiar búsqueda
-                </button>
-              )}
-            </div>
-          )}
-
-          {!peopleLoading && people.length > 0 && (
-            <>
-              <ul className='explore-list'>{people.map(renderPersonCard)}</ul>
-              {peopleHasMore && (
-                <button
-                  type='button'
-                  className='explore-load-more'
-                  disabled={peopleLoadingMore}
-                  onClick={handleLoadMorePeople}
-                >
-                  {peopleLoadingMore ? 'Cargando...' : 'Cargar más'}
-                </button>
-              )}
-            </>
-          )}
+          {renderPeopleResults({
+            queryText: debouncedPeopleQuery,
+            onClear: () => setPeopleQuery('')
+          })}
         </div>
       )}
 
-      {/* PESTAÑA: PUBLICACIONES (BUSQUEDA REAL EN BACKEND) */}
-      {activeTab === 'posts' && (
-        <div className='explore-panel' role='tabpanel'>
+      {/* PESTAÑA ESCRITORIO: PUBLICACIONES (BUSQUEDA REAL EN BACKEND) */}
+      {!isMobile && visitedTabs.has('posts') && (
+        <div
+          id='explore-panel-posts'
+          role='tabpanel'
+          aria-labelledby='explore-tab-posts'
+          hidden={activeTab !== 'posts'}
+          className={`explore-panel${activeTab === 'posts' ? panelMotionClass : ''}`}
+        >
           <div className='explore-search'>
             <Search size={16} className='explore-search__icon' aria-hidden='true' />
             <input
@@ -1410,84 +2051,22 @@ export default function ExploreScreen() {
             />
           </div>
 
-          {!debouncedPostsQuery && (
-            <div className='loop-empty'>
-              <span className='loop-empty__icon' aria-hidden='true'>
-                <Search size={22} />
-              </span>
-              <h2 className='loop-empty__title'>Buscá publicaciones en LOOP</h2>
-              <p className='loop-empty__text'>
-                Escribí una palabra clave o frase para encontrar publicaciones relevantes.
-              </p>
-            </div>
-          )}
-
-          {debouncedPostsQuery && postsSearchLoading && (
-            <div className='loop-empty'>
-              <p className='loop-empty__text'>Buscando publicaciones...</p>
-            </div>
-          )}
-
-          {debouncedPostsQuery && !postsSearchLoading && postsSearchError && (
-            <div className='explore-error-box'>
-              <Alert variant='error'>{postsSearchError}</Alert>
-              <button
-                type='button'
-                className='explore-retry-btn'
-                onClick={() => handleRetryTab('posts')}
-              >
-                Intentar nuevamente
-              </button>
-            </div>
-          )}
-
-          {debouncedPostsQuery && !postsSearchLoading && !postsSearchError && searchedPosts.length === 0 && (
-            <div className='loop-empty'>
-              <span className='loop-empty__icon' aria-hidden='true'>
-                <Search size={22} />
-              </span>
-              <h2 className='loop-empty__title'>Sin publicaciones coincidentes</h2>
-              <p className='loop-empty__text'>
-                No encontramos publicaciones para «{debouncedPostsQuery}». Probá con otro término.
-              </p>
-              <button
-                type='button'
-                className='explore-retry-btn'
-                onClick={() => setPostsSearchQuery('')}
-              >
-                Limpiar búsqueda
-              </button>
-            </div>
-          )}
-
-          {debouncedPostsQuery && !postsSearchLoading && searchedPosts.length > 0 && (
-            <div className='explore-posts-list'>
-              {searchedPosts.map((post) => (
-                <PostCard
-                  key={post._id}
-                  post={post}
-                  onUpdated={handlePostUpdated}
-                  onDeleted={handlePostDeleted}
-                />
-              ))}
-              {postsSearchHasMore && (
-                <button
-                  type='button'
-                  className='explore-load-more'
-                  onClick={handleLoadMoreSearchedPosts}
-                  disabled={postsSearchLoadingMore}
-                >
-                  {postsSearchLoadingMore ? 'Cargando más...' : 'Cargar más publicaciones'}
-                </button>
-              )}
-            </div>
-          )}
+          {renderPostsResults({
+            queryText: debouncedPostsQuery,
+            onClear: () => setPostsSearchQuery('')
+          })}
         </div>
       )}
 
-      {/* PESTAÑA: COMUNIDADES */}
-      {activeTab === 'communities' && (
-        <div className='explore-panel' role='tabpanel'>
+      {/* PESTAÑA ESCRITORIO: COMUNIDADES */}
+      {!isMobile && visitedTabs.has('communities') && (
+        <div
+          id='explore-panel-communities'
+          role='tabpanel'
+          aria-labelledby='explore-tab-communities'
+          hidden={activeTab !== 'communities'}
+          className={`explore-panel${activeTab === 'communities' ? panelMotionClass : ''}`}
+        >
           <div className='explore-search'>
             <Search size={16} className='explore-search__icon' aria-hidden='true' />
             <input
@@ -1502,67 +2081,10 @@ export default function ExploreScreen() {
             />
           </div>
 
-          {communitiesLoading && (
-            <div className='loop-empty'>
-              <p className='loop-empty__text'>Cargando comunidades...</p>
-            </div>
-          )}
-
-          {!communitiesLoading && communitiesError && (
-            <div className='explore-error-box'>
-              <Alert variant='error'>{communitiesError}</Alert>
-              <button
-                type='button'
-                className='explore-retry-btn'
-                onClick={() => handleRetryTab('communities')}
-              >
-                Reintentar
-              </button>
-            </div>
-          )}
-
-          {!communitiesLoading && !communitiesError && communities.length === 0 && (
-            <div className='loop-empty'>
-              <span className='loop-empty__icon' aria-hidden='true'>
-                <Sparkles size={22} />
-              </span>
-              <h2 className='loop-empty__title'>
-                {communitiesQuery.trim()
-                  ? 'No encontramos comunidades con ese criterio'
-                  : 'Todavía no hay comunidades disponibles'}
-              </h2>
-              <p className='loop-empty__text'>
-                {communitiesQuery.trim()
-                  ? `Probá con otro término para «${communitiesQuery.trim()}» o explorá todas las comunidades.`
-                  : 'Cuando se creen espacios públicos en LOOP aparecerán acá.'}
-              </p>
-              {communitiesQuery.trim() && (
-                <button
-                  type='button'
-                  className='explore-retry-btn'
-                  onClick={() => setCommunitiesQuery('')}
-                >
-                  Limpiar búsqueda
-                </button>
-              )}
-            </div>
-          )}
-
-          {!communitiesLoading && communities.length > 0 && (
-            <>
-              <ul className='explore-list'>{communities.map(renderCommunityCard)}</ul>
-              {communitiesHasMore && (
-                <button
-                  type='button'
-                  className='explore-load-more'
-                  onClick={handleLoadMoreCommunities}
-                  disabled={communitiesLoadingMore}
-                >
-                  {communitiesLoadingMore ? 'Cargando más...' : 'Cargar más comunidades'}
-                </button>
-              )}
-            </>
-          )}
+          {renderCommunitiesResults({
+            queryText: communitiesQuery.trim(),
+            onClear: () => setCommunitiesQuery('')
+          })}
         </div>
       )}
     </section>

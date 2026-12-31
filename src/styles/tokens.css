@@ -98,6 +98,8 @@
   --duration-micro: 140ms;
   --duration-fast: 175ms;
   --duration-normal: 210ms;
+  --duration-nav-slide: 240ms;
+  --duration-panel-switch: 220ms;
   --duration-modal: 240ms;
   --duration-reveal: 260ms;
 

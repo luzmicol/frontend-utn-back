@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, PenSquare, LogOut, Shield } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -5,6 +6,8 @@ import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
 import { useTheme } from '../../context/ThemeContext'
 import { NAV_ITEMS } from './navItems'
+import { useSlidingIndicator } from '../../hooks/useSlidingIndicator'
+import { resolveDesktopNavKey } from '../../utils/navigationConfig'
 import AmbientCrystalBackdrop from './AmbientCrystalBackdrop'
 import './Sidebar.css'
 
@@ -38,6 +41,29 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
     (item) => !['/', '/explore', '/communities', '/messages'].includes(item.to)
   )
 
+  const ROUTE_TO_KEY = {
+    '/': 'home',
+    '/explore': 'explore',
+    '/communities': 'communities',
+    '/messages': 'messages',
+    '/profile': 'profile',
+    '/settings': 'settings'
+  }
+  const sidebarNavRef = useRef(null)
+  const activeNavKey = resolveDesktopNavKey(location.pathname, { isStaff })
+  const sidebarItemCount = primaryBeforeNotif.length + 1 + secondaryAfterNotif.length + (isStaff ? 1 : 0)
+  const {
+    registerItem: registerSidebarItem,
+    indicatorStyle: sidebarIndicatorStyle,
+    isReady: isSidebarIndicatorReady
+  } = useSlidingIndicator({
+    containerRef: sidebarNavRef,
+    activeKey: activeNavKey,
+    itemCount: sidebarItemCount,
+    insetX: 0,
+    insetY: 0
+  })
+
   function handleCreatePostClick() {
     navigate('/', { state: { focusComposer: Date.now() } })
   }
@@ -59,10 +85,20 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
           />
         </Link>
 
-        <nav className='sidebar__nav'>
+        <nav
+          ref={sidebarNavRef}
+          className='sidebar__nav'
+          data-indicator-ready={isSidebarIndicatorReady ? 'true' : 'false'}
+        >
+          <span
+            className='sidebar__indicator'
+            style={sidebarIndicatorStyle}
+            aria-hidden='true'
+          />
           {primaryBeforeNotif.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
+              ref={registerSidebarItem(ROUTE_TO_KEY[to])}
               to={to}
               end={end}
               onClick={(event) => {
@@ -85,6 +121,7 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
           ))}
 
           <NavLink
+            ref={registerSidebarItem('notifications')}
             to='/notifications'
             className={({ isActive }) =>
               `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
@@ -100,6 +137,7 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
           {secondaryAfterNotif.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
+              ref={registerSidebarItem(ROUTE_TO_KEY[to])}
               to={to}
               end={end}
               className={({ isActive }) =>
@@ -113,6 +151,7 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
 
           {isStaff && (
             <NavLink
+              ref={registerSidebarItem('moderation')}
               to='/moderation'
               className={({ isActive }) =>
                 `sidebar__link${isActive ? ' sidebar__link--active' : ''}`

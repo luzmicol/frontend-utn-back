@@ -12,7 +12,14 @@ import ScrollToTopButton from '../UI/ScrollToTopButton'
 import PostViewerModal from '../Post/PostViewerModal'
 import Sidebar from './Sidebar'
 import AmbientCrystalBackdrop from './AmbientCrystalBackdrop'
-import { NAV_ITEMS } from './navItems'
+import { MOBILE_NAV_ITEMS } from './navItems'
+import { useSlidingIndicator } from '../../hooks/useSlidingIndicator'
+import { resolveMobileNavKey } from '../../utils/navigationConfig'
+import {
+  evaluateNavScrub,
+  findDestinationIndexAtX,
+  SCRUB_CONFIG
+} from '../../utils/navigationGestures'
 import LogoutConfirmModal from './LogoutConfirmModal'
 import LegalAcceptanceGate from '../Legal/LegalAcceptanceGate'
 import AppFooter from './AppFooter'
@@ -103,10 +110,171 @@ export default function AppLayout() {
   const isMessagesRoute = location.pathname.startsWith('/messages')
   const isModerationRoute = location.pathname.startsWith('/moderation')
   const isFeedRoute = location.pathname === '/'
-  const mobileBottomItems = NAV_ITEMS.filter((item) => item.to !== '/settings')
+  const isExploreRoute = location.pathname.startsWith('/explore')
+  const activeMobileKey = resolveMobileNavKey(location.pathname)
+  const [scrubMobileKey, setScrubMobileKey] = useState(null)
+  const scrubStateRef = useRef({
+    active: false,
+    cancelled: false,
+    startX: 0,
+    startY: 0,
+    startTime: 0,
+    holdTimer: null,
+    suppressClickUntil: 0,
+    rects: [],
+    targetKey: null
+  })
+  const mobileNavRef = useRef(null)
+  const visualMobileKey = scrubMobileKey || activeMobileKey
+  const {
+    registerItem: registerMobileNavItem,
+    indicatorStyle: mobileNavIndicatorStyle,
+    isReady: isMobileNavIndicatorReady
+  } = useSlidingIndicator({
+    containerRef: mobileNavRef,
+    activeKey: visualMobileKey,
+    itemCount: MOBILE_NAV_ITEMS.length,
+    insetX: 3,
+    insetY: 5
+  })
   const badgeText = unreadCount > 99 ? '99+' : String(unreadCount)
   const messagesBadgeText =
     unreadMessagesCount > 99 ? '99+' : String(unreadMessagesCount)
+
+  useEffect(() => {
+    const scrubRef = scrubStateRef
+    return () => {
+      if (scrubRef.current.holdTimer) {
+        clearTimeout(scrubRef.current.holdTimer)
+      }
+    }
+  }, [])
+
+  function handleMobileSearchClick() {
+    setMobileMenuOpen(false)
+    navigate('/explore?tab=search', {
+      state: { focusSearch: Date.now() }
+    })
+  }
+
+  function handleMobileNavTouchStart(event) {
+    if (event.touches.length !== 1) return
+    const navEl = mobileNavRef.current
+    if (!navEl) return
+
+    const touch = event.touches[0]
+    const linkEls = Array.from(navEl.querySelectorAll('.mobile-nav__link'))
+    const rects = linkEls.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left, right: r.right }
+    })
+
+    if (scrubStateRef.current.holdTimer) {
+      clearTimeout(scrubStateRef.current.holdTimer)
+    }
+
+    scrubStateRef.current = {
+      active: false,
+      cancelled: false,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startTime: Date.now(),
+      holdTimer: setTimeout(() => {
+        const st = scrubStateRef.current
+        if (st.cancelled || st.active) return
+        st.active = true
+        const idx = findDestinationIndexAtX(st.rects, st.startX)
+        const item = MOBILE_NAV_ITEMS[idx]
+        if (item) {
+          st.targetKey = item.key
+          setScrubMobileKey(item.key)
+        }
+      }, SCRUB_CONFIG.holdDelayMs),
+      suppressClickUntil: scrubStateRef.current.suppressClickUntil,
+      rects,
+      targetKey: null
+    }
+  }
+
+  function handleMobileNavTouchMove(event) {
+    const st = scrubStateRef.current
+    if (st.cancelled || event.touches.length !== 1) return
+    const touch = event.touches[0]
+    const decision = evaluateNavScrub({
+      startX: st.startX,
+      startY: st.startY,
+      currentX: touch.clientX,
+      currentY: touch.clientY,
+      elapsedMs: Date.now() - st.startTime,
+      isScrubbing: st.active
+    })
+
+    if (decision.cancelled) {
+      st.cancelled = true
+      st.active = false
+      st.targetKey = null
+      if (st.holdTimer) {
+        clearTimeout(st.holdTimer)
+        st.holdTimer = null
+      }
+      setScrubMobileKey(null)
+      return
+    }
+
+    if (decision.active) {
+      if (st.holdTimer) {
+        clearTimeout(st.holdTimer)
+        st.holdTimer = null
+      }
+      st.active = true
+      const idx = findDestinationIndexAtX(st.rects, touch.clientX)
+      const item = MOBILE_NAV_ITEMS[idx]
+      if (item && item.key !== st.targetKey) {
+        st.targetKey = item.key
+        setScrubMobileKey(item.key)
+      }
+    }
+  }
+
+  function handleMobileNavTouchEnd() {
+    const st = scrubStateRef.current
+    if (st.holdTimer) {
+      clearTimeout(st.holdTimer)
+      st.holdTimer = null
+    }
+
+    const wasScrubbing = st.active
+    const targetKey = st.targetKey
+    st.active = false
+    st.cancelled = false
+    st.targetKey = null
+    setScrubMobileKey(null)
+
+    if (!wasScrubbing || !targetKey) return
+
+    st.suppressClickUntil = Date.now() + 320
+    const targetItem = MOBILE_NAV_ITEMS.find((item) => item.key === targetKey)
+    if (!targetItem) return
+
+    if (targetItem.to === '/' && location.pathname === '/') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      window.dispatchEvent(new CustomEvent('loop:feed-refresh'))
+    } else if (targetKey !== activeMobileKey || location.pathname !== targetItem.to) {
+      navigate(targetItem.to)
+    }
+  }
+
+  function handleMobileNavTouchCancel() {
+    const st = scrubStateRef.current
+    if (st.holdTimer) {
+      clearTimeout(st.holdTimer)
+      st.holdTimer = null
+    }
+    st.active = false
+    st.cancelled = false
+    st.targetKey = null
+    setScrubMobileKey(null)
+  }
 
   function handleBrandClick(event) {
     if (location.pathname === '/') {
@@ -224,6 +392,15 @@ export default function AppLayout() {
         </Link>
 
         <div className='mobile-header__actions'>
+          <button
+            type='button'
+            className={`mobile-header__search${isExploreRoute ? ' mobile-header__search--active' : ''}`}
+            onClick={handleMobileSearchClick}
+            aria-label='Buscar en LOOP'
+          >
+            <Search size={18} strokeWidth={2} />
+          </button>
+
           <NavLink
             to='/notifications'
             className='mobile-header__notif'
@@ -320,32 +497,55 @@ export default function AppLayout() {
         </div>
       </main>
 
-      <nav className='mobile-nav' aria-label='Navegacion movil'>
-        {mobileBottomItems.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={(event) => {
-              if (to === '/' && location.pathname === '/') {
-                event.preventDefault()
-                window.scrollTo({ top: 0, behavior: 'smooth' })
-                window.dispatchEvent(new CustomEvent('loop:feed-refresh'))
+      <nav
+        ref={mobileNavRef}
+        className={`mobile-nav${scrubMobileKey ? ' mobile-nav--scrubbing' : ''}`}
+        data-indicator-ready={isMobileNavIndicatorReady ? 'true' : 'false'}
+        aria-label='Navegacion movil'
+        onTouchStart={handleMobileNavTouchStart}
+        onTouchMove={handleMobileNavTouchMove}
+        onTouchEnd={handleMobileNavTouchEnd}
+        onTouchCancel={handleMobileNavTouchCancel}
+      >
+        <span
+          className='mobile-nav__indicator'
+          style={mobileNavIndicatorStyle}
+          aria-hidden='true'
+        />
+        {MOBILE_NAV_ITEMS.map(({ key, to, label, icon: Icon, end }) => {
+          const isVisualActive = visualMobileKey === key
+          const isRouteActive = activeMobileKey === key
+          return (
+            <NavLink
+              key={key}
+              ref={registerMobileNavItem(key)}
+              to={to}
+              end={end}
+              onClick={(event) => {
+                if (Date.now() < scrubStateRef.current.suppressClickUntil) {
+                  event.preventDefault()
+                  return
+                }
+                if (to === '/' && location.pathname === '/') {
+                  event.preventDefault()
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                  window.dispatchEvent(new CustomEvent('loop:feed-refresh'))
+                }
+              }}
+              className={({ isActive }) =>
+                `mobile-nav__link${isVisualActive || (!scrubMobileKey && (isActive || isRouteActive)) ? ' mobile-nav__link--active' : ''}`
               }
-            }}
-            className={({ isActive }) =>
-              `mobile-nav__link${isActive ? ' mobile-nav__link--active' : ''}`
-            }
-          >
-            <span className='mobile-nav__icon-wrap'>
-              <Icon size={20} strokeWidth={2} />
-              {to === '/messages' && unreadMessagesCount > 0 && (
-                <span className='mobile-nav__badge'>{messagesBadgeText}</span>
-              )}
-            </span>
-            <span className='mobile-nav__label'>{label}</span>
-          </NavLink>
-        ))}
+            >
+              <span className='mobile-nav__icon-wrap'>
+                <Icon size={20} strokeWidth={isVisualActive ? 2.25 : 2} className='mobile-nav__icon' />
+                {to === '/messages' && unreadMessagesCount > 0 && (
+                  <span className='mobile-nav__badge'>{messagesBadgeText}</span>
+                )}
+              </span>
+              <span className='mobile-nav__label'>{label}</span>
+            </NavLink>
+          )
+        })}
       </nav>
 
       <LogoutConfirmModal
