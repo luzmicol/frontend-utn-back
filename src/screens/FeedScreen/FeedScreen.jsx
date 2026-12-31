@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Compass, Users } from 'lucide-react'
 import { getPosts } from '../../services/postService'
-import { fetchWithCache, getCachedData, invalidateCache, setCachedData } from '../../utils/memoryCache'
+import {
+  CACHE_TTL,
+  SHARED_CACHE_KEYS,
+  fetchWithCache,
+  getCachedData,
+  invalidateCache,
+  setCachedData
+} from '../../utils/memoryCache'
 import PostComposer from '../../Components/Post/PostComposer'
 import PostCard from '../../Components/Post/PostCard'
 import FeedSuggestionsSidebar from '../../Components/Feed/FeedSuggestionsSidebar'
@@ -44,7 +51,8 @@ function mergePostsUnique(existing, incoming) {
   return merged
 }
 
-const FEED_CACHE_KEY = 'feed:posts'
+const FEED_CACHE_KEY = SHARED_CACHE_KEYS.FEED_POSTS
+const FEED_VISIBILITY_COOLDOWN_MS = 10000
 
 export default function FeedScreen() {
   const location = useLocation()
@@ -59,6 +67,7 @@ export default function FeedScreen() {
   const [feedActionError, setFeedActionError] = useState(null)
   const [highlightedPostId, setHighlightedPostId] = useState(null)
   const refreshingRef = useRef(false)
+  const lastFeedFetchRef = useRef(0)
 
   useEffect(() => {
     let isMounted = true
@@ -72,13 +81,14 @@ export default function FeedScreen() {
 
       try {
         const res = await getPosts({ page: 1, limit: PAGE_LIMIT, fresh: true })
+        lastFeedFetchRef.current = Date.now()
         if (!isMounted) return
         const nextPosts = res.data?.posts ?? []
         const nextHasMore = Boolean(res.data?.pagination?.has_more)
         setPosts(nextPosts)
         setPage(1)
         setHasMore(nextHasMore)
-        setCachedData(FEED_CACHE_KEY, { posts: nextPosts, hasMore: nextHasMore })
+        setCachedData(FEED_CACHE_KEY, { posts: nextPosts, hasMore: nextHasMore }, CACHE_TTL.FEED)
       } catch (err) {
         if (isMounted) {
           setFeedActionError(
@@ -91,7 +101,11 @@ export default function FeedScreen() {
     }
 
     function handleVisibilityChange() {
-      if (document.visibilityState === 'visible' && !getCachedData(FEED_CACHE_KEY)?.isFresh) {
+      if (
+        document.visibilityState === 'visible' &&
+        !getCachedData(FEED_CACHE_KEY)?.isFresh &&
+        Date.now() - lastFeedFetchRef.current >= FEED_VISIBILITY_COOLDOWN_MS
+      ) {
         handleRefreshFeed()
       }
     }
@@ -115,13 +129,18 @@ export default function FeedScreen() {
           setLoading(true)
         }
         setError(null)
-        const response = await fetchWithCache(FEED_CACHE_KEY, async () => {
-          const res = await getPosts({ page: 1, limit: PAGE_LIMIT })
-          return {
-            posts: res.data?.posts ?? [],
-            hasMore: Boolean(res.data?.pagination?.has_more)
-          }
-        })
+        const response = await fetchWithCache(
+          FEED_CACHE_KEY,
+          async () => {
+            const res = await getPosts({ page: 1, limit: PAGE_LIMIT })
+            lastFeedFetchRef.current = Date.now()
+            return {
+              posts: res.data?.posts ?? [],
+              hasMore: Boolean(res.data?.pagination?.has_more)
+            }
+          },
+          { ttlMs: CACHE_TTL.FEED }
+        )
         if (isMounted) {
           setPosts(response.posts)
           setPage(1)
@@ -197,7 +216,7 @@ export default function FeedScreen() {
   function handlePostCreated(newPost) {
     setPosts((prev) => {
       const next = [newPost, ...prev]
-      setCachedData(FEED_CACHE_KEY, { posts: next, hasMore })
+      setCachedData(FEED_CACHE_KEY, { posts: next, hasMore }, CACHE_TTL.FEED)
       return next
     })
   }
@@ -205,7 +224,7 @@ export default function FeedScreen() {
   function handlePostUpdated(updatedPost) {
     setPosts((prev) => {
       const next = prev.map((item) => (item._id === updatedPost._id ? updatedPost : item))
-      setCachedData(FEED_CACHE_KEY, { posts: next, hasMore })
+      setCachedData(FEED_CACHE_KEY, { posts: next, hasMore }, CACHE_TTL.FEED)
       return next
     })
   }
@@ -213,7 +232,7 @@ export default function FeedScreen() {
   function handlePostDeleted(deletedPostId) {
     setPosts((prev) => {
       const next = prev.filter((item) => item._id !== deletedPostId)
-      setCachedData(FEED_CACHE_KEY, { posts: next, hasMore })
+      setCachedData(FEED_CACHE_KEY, { posts: next, hasMore }, CACHE_TTL.FEED)
       return next
     })
   }

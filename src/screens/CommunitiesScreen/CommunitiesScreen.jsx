@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Search, Users } from 'lucide-react'
 import { getCommunities, getMyCommunities } from '../../services/communityService'
-import { fetchWithCache, getCachedData } from '../../utils/memoryCache'
+import {
+  CACHE_TTL,
+  SHARED_CACHE_KEYS,
+  fetchWithCache,
+  getCachedData,
+  invalidateCache,
+  setCachedData
+} from '../../utils/memoryCache'
 import CommunityCard from '../../Components/Community/CommunityCard'
 import CommunityForm from '../../Components/Community/CommunityForm'
 import Alert from '../../Components/Alert/Alert'
 import './CommunitiesScreen.css'
 
-const COMMUNITIES_ALL_KEY = 'communities:all'
-const COMMUNITIES_ME_KEY = 'communities:me'
+const COMMUNITIES_ALL_KEY = SHARED_CACHE_KEYS.COMMUNITIES_ALL
+const COMMUNITIES_ME_KEY = SHARED_CACHE_KEYS.COMMUNITIES_ME
 
 export default function CommunitiesScreen() {
   const cachedAll = getCachedData(COMMUNITIES_ALL_KEY)?.data
@@ -33,14 +40,22 @@ export default function CommunitiesScreen() {
         if (!hasCached) setLoading(true)
         setError(null)
         const [allList, myList] = await Promise.all([
-          fetchWithCache(COMMUNITIES_ALL_KEY, async () => {
-            const res = await getCommunities()
-            return res.data?.communities ?? []
-          }),
-          fetchWithCache(COMMUNITIES_ME_KEY, async () => {
-            const res = await getMyCommunities()
-            return res.data?.communities ?? []
-          })
+          fetchWithCache(
+            COMMUNITIES_ALL_KEY,
+            async () => {
+              const res = await getCommunities()
+              return res.data?.communities ?? []
+            },
+            { ttlMs: CACHE_TTL.COMMUNITIES }
+          ),
+          fetchWithCache(
+            COMMUNITIES_ME_KEY,
+            async () => {
+              const res = await getMyCommunities()
+              return res.data?.communities ?? []
+            },
+            { ttlMs: CACHE_TTL.COMMUNITIES }
+          )
         ])
         if (isMounted) {
           setAllCommunities(allList)
@@ -80,20 +95,39 @@ export default function CommunitiesScreen() {
   }, [activeTab, allCommunities, myCommunities, searchTerm])
 
   function handleCreated(newCommunity) {
-    setAllCommunities((prev) => [newCommunity, ...prev])
-    setMyCommunities((prev) => [{ ...newCommunity, rol: 'owner' }, ...prev])
+    setAllCommunities((prev) => {
+      const next = [newCommunity, ...prev]
+      setCachedData(COMMUNITIES_ALL_KEY, next, CACHE_TTL.COMMUNITIES)
+      return next
+    })
+    setMyCommunities((prev) => {
+      const next = [{ ...newCommunity, rol: 'owner' }, ...prev]
+      setCachedData(COMMUNITIES_ME_KEY, next, CACHE_TTL.COMMUNITIES)
+      return next
+    })
+    invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
     setShowCreateForm(false)
   }
 
   function handleJoined(community) {
     setMyCommunities((prev) => {
       if (prev.some((c) => c._id === community._id)) return prev
-      return [{ ...community, rol: 'user' }, ...prev]
+      const next = [{ ...community, rol: 'user' }, ...prev]
+      setCachedData(COMMUNITIES_ME_KEY, next, CACHE_TTL.COMMUNITIES)
+      return next
     })
+    invalidateCache(COMMUNITIES_ALL_KEY)
+    invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
   }
 
   function handleLeft(communityId) {
-    setMyCommunities((prev) => prev.filter((c) => c._id !== communityId))
+    setMyCommunities((prev) => {
+      const next = prev.filter((c) => c._id !== communityId)
+      setCachedData(COMMUNITIES_ME_KEY, next, CACHE_TTL.COMMUNITIES)
+      return next
+    })
+    invalidateCache(COMMUNITIES_ALL_KEY)
+    invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
   }
 
   return (

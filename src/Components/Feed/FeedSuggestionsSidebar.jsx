@@ -1,21 +1,27 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { followUser, getFollowing, getUsers } from '../../services/userService'
+import { followUser, getUsers } from '../../services/userService'
 import {
   getCommunities,
   getMyCommunities,
   joinCommunity
 } from '../../services/communityService'
-import { fetchWithCache, getCachedData } from '../../utils/memoryCache'
+import {
+  CACHE_TTL,
+  SHARED_CACHE_KEYS,
+  fetchWithCache,
+  getCachedData,
+  invalidateCache
+} from '../../utils/memoryCache'
 import Avatar from '../UI/Avatar'
 import './FeedSuggestionsSidebar.css'
 
 const MAX_SUGGESTIONS = 3
 const DESKTOP_MEDIA_QUERY = '(min-width: 1120px)'
-const EXPLORE_USERS_KEY = 'explore:users'
-const COMMUNITIES_ALL_KEY = 'communities:all'
-const COMMUNITIES_ME_KEY = 'communities:me'
+const PUBLIC_USERS_KEY = SHARED_CACHE_KEYS.PUBLIC_USERS_PAGE1
+const COMMUNITIES_ALL_KEY = SHARED_CACHE_KEYS.COMMUNITIES_ALL
+const COMMUNITIES_ME_KEY = SHARED_CACHE_KEYS.COMMUNITIES_ME
 
 function getIsDesktopViewport() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -74,31 +80,27 @@ export default function FeedSuggestionsSidebar() {
     if (!currentUserId || !isDesktop) return
 
     let isMounted = true
-    const followingKey = `suggestions:following:${currentUserId}`
 
     async function loadSuggestions() {
       try {
-        const cachedUsers = getCachedData(EXPLORE_USERS_KEY)
-        const cachedFollowing = getCachedData(followingKey)
+        const cachedUsers = getCachedData(PUBLIC_USERS_KEY)
         const cachedComms = getCachedData(COMMUNITIES_ALL_KEY)
         const cachedMyComms = getCachedData(COMMUNITIES_ME_KEY)
 
         const allFresh = Boolean(
           cachedUsers?.isFresh &&
-          cachedFollowing?.isFresh &&
           cachedComms?.isFresh &&
           cachedMyComms?.isFresh
         )
 
-        const applyData = (allUsers, followingList, allCommunities, myCommunities) => {
-          const followingSet = new Set(followingList.map((u) => u._id))
+        const applyData = (allUsers, allCommunities, myCommunities) => {
           const filteredUsers = allUsers
-            .filter((u) => u._id !== currentUserId && !followingSet.has(u._id))
+            .filter((u) => String(u._id) !== String(currentUserId) && !u.is_following)
             .slice(0, MAX_SUGGESTIONS)
 
-          const myCommunitySet = new Set(myCommunities.map((c) => c._id))
+          const myCommunitySet = new Set(myCommunities.map((c) => String(c._id)))
           const filteredCommunities = allCommunities
-            .filter((c) => !myCommunitySet.has(c._id))
+            .filter((c) => !myCommunitySet.has(String(c._id)))
             .slice(0, MAX_SUGGESTIONS)
 
           setSuggestedUsers(filteredUsers)
@@ -106,38 +108,45 @@ export default function FeedSuggestionsSidebar() {
           setLoading(false)
         }
 
-        if (cachedUsers && cachedFollowing && cachedComms && cachedMyComms) {
+        if (cachedUsers && cachedComms && cachedMyComms) {
           applyData(
             cachedUsers.data,
-            cachedFollowing.data,
             cachedComms.data,
             cachedMyComms.data
           )
           if (allFresh) return
         }
 
-        const [allUsers, followingList, allCommunities, myCommunities] =
+        const [allUsers, allCommunities, myCommunities] =
           await Promise.all([
-            fetchWithCache(EXPLORE_USERS_KEY, async () => {
-              const res = await getUsers()
-              return res.data?.users ?? []
-            }),
-            fetchWithCache(followingKey, async () => {
-              const res = await getFollowing(currentUserId)
-              return res.data?.following ?? []
-            }),
-            fetchWithCache(COMMUNITIES_ALL_KEY, async () => {
-              const res = await getCommunities()
-              return res.data?.communities ?? []
-            }),
-            fetchWithCache(COMMUNITIES_ME_KEY, async () => {
-              const res = await getMyCommunities()
-              return res.data?.communities ?? []
-            })
+            fetchWithCache(
+              PUBLIC_USERS_KEY,
+              async () => {
+                const res = await getUsers({ page: 1, limit: 15 })
+                return res.data?.users ?? []
+              },
+              { ttlMs: CACHE_TTL.SUGGESTIONS }
+            ),
+            fetchWithCache(
+              COMMUNITIES_ALL_KEY,
+              async () => {
+                const res = await getCommunities()
+                return res.data?.communities ?? []
+              },
+              { ttlMs: CACHE_TTL.COMMUNITIES }
+            ),
+            fetchWithCache(
+              COMMUNITIES_ME_KEY,
+              async () => {
+                const res = await getMyCommunities()
+                return res.data?.communities ?? []
+              },
+              { ttlMs: CACHE_TTL.COMMUNITIES }
+            )
           ])
 
         if (!isMounted) return
-        applyData(allUsers, followingList, allCommunities, myCommunities)
+        applyData(allUsers, allCommunities, myCommunities)
       } catch {
         // Silencioso para no interferir con el Feed principal
       } finally {
@@ -159,6 +168,11 @@ export default function FeedSuggestionsSidebar() {
     try {
       await followUser(userId)
       setFollowedIds((prev) => new Set(prev).add(userId))
+      invalidateCache(PUBLIC_USERS_KEY)
+      invalidateCache('explore:people:')
+      invalidateCache('explore:for-you:posts')
+      invalidateCache('feed:posts')
+      invalidateCache('profile:follows:')
     } catch {
       // Mantiene estado anterior si falla
     } finally {
@@ -184,6 +198,9 @@ export default function FeedSuggestionsSidebar() {
             : c
         )
       )
+      invalidateCache(COMMUNITIES_ME_KEY)
+      invalidateCache(COMMUNITIES_ALL_KEY)
+      invalidateCache('feed:posts')
     } catch {
       // Mantiene estado anterior si falla
     } finally {

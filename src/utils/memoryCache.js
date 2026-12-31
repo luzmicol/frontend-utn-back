@@ -1,6 +1,24 @@
 const DEFAULT_TTL_MS = 30000
 const MAX_CACHE_ENTRIES = 150
 
+export const CACHE_TTL = {
+  FEED: 60 * 1000,
+  SUGGESTIONS: 120 * 1000,
+  EXPLORE_POSTS: 120 * 1000,
+  TRENDING: 120 * 1000,
+  COMMUNITIES: 180 * 1000,
+  PROFILE: 90 * 1000,
+  NOTIFICATIONS: 30 * 1000
+}
+
+export const SHARED_CACHE_KEYS = {
+  PUBLIC_USERS_PAGE1: 'users:public:p1:15',
+  COMMUNITIES_ALL: 'communities:all',
+  COMMUNITIES_ME: 'communities:me',
+  FEED_POSTS: 'feed:posts',
+  NOTIFICATIONS_LIST: 'notifications:list'
+}
+
 const cacheStore = new Map()
 const inFlightRequests = new Map()
 let cacheEpoch = 0
@@ -50,11 +68,20 @@ export function invalidateCache(keyOrPrefix) {
       cacheStore.delete(key)
     }
   }
+  for (const [key, flight] of inFlightRequests.entries()) {
+    if (key === keyOrPrefix || key.startsWith(keyOrPrefix)) {
+      flight.invalid = true
+      inFlightRequests.delete(key)
+    }
+  }
 }
 
 export function clearAllCache() {
   cacheEpoch += 1
   cacheStore.clear()
+  for (const flight of inFlightRequests.values()) {
+    flight.invalid = true
+  }
   inFlightRequests.clear()
 }
 
@@ -70,26 +97,29 @@ export async function fetchWithCache(
     }
   }
 
-  if (inFlightRequests.has(key)) {
-    return inFlightRequests.get(key)
+  const existingFlight = inFlightRequests.get(key)
+  if (existingFlight) {
+    return existingFlight.promise
   }
 
   const requestEpoch = cacheEpoch
+  const flight = { promise: null, invalid: false }
   const promise = Promise.resolve()
     .then(() => fetcher())
     .then((result) => {
-      // Evita contaminar la cache tras un logout o cambio de cuenta ocurrido durante el request
-      if (requestEpoch === cacheEpoch) {
+      // Evita contaminar la cache tras logout/cambio de cuenta o invalidacion ocurrida durante el request
+      if (requestEpoch === cacheEpoch && !flight.invalid) {
         setCachedData(key, result, ttlMs)
       }
       return result
     })
     .finally(() => {
-      if (inFlightRequests.get(key) === promise) {
+      if (inFlightRequests.get(key) === flight) {
         inFlightRequests.delete(key)
       }
     })
 
-  inFlightRequests.set(key, promise)
+  flight.promise = promise
+  inFlightRequests.set(key, flight)
   return promise
 }

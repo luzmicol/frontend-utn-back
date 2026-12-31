@@ -2,6 +2,7 @@ import { apiRequest } from './apiClient'
 import { invalidateCache } from '../utils/memoryCache'
 
 function invalidatePostRelatedCaches() {
+  invalidateCache('feed:posts')
   invalidateCache('profile:posts:')
   invalidateCache('explore:for-you:posts')
   invalidateCache('explore:trending')
@@ -161,15 +162,19 @@ export async function getPostLikes(post_id) {
 }
 
 export async function likePost(post_id) {
-  return await apiRequest('/api/posts/' + post_id + '/likes', {
+  const response = await apiRequest('/api/posts/' + post_id + '/likes', {
     method: 'POST'
   })
+  invalidatePostRelatedCaches()
+  return response
 }
 
 export async function unlikePost(post_id) {
-  return await apiRequest('/api/posts/' + post_id + '/likes', {
+  const response = await apiRequest('/api/posts/' + post_id + '/likes', {
     method: 'DELETE'
   })
+  invalidatePostRelatedCaches()
+  return response
 }
 
 export async function getPostComments(post_id) {
@@ -179,16 +184,20 @@ export async function getPostComments(post_id) {
 }
 
 export async function createComment(post_id, contenido) {
-  return await apiRequest('/api/posts/' + post_id + '/comments', {
+  const response = await apiRequest('/api/posts/' + post_id + '/comments', {
     method: 'POST',
     body: { contenido }
   })
+  invalidatePostRelatedCaches()
+  return response
 }
 
 export async function deleteComment(post_id, comment_id) {
-  return await apiRequest('/api/posts/' + post_id + '/comments/' + comment_id, {
+  const response = await apiRequest('/api/posts/' + post_id + '/comments/' + comment_id, {
     method: 'DELETE'
   })
+  invalidatePostRelatedCaches()
+  return response
 }
 
 export async function getPostReposts(post_id) {
@@ -198,15 +207,19 @@ export async function getPostReposts(post_id) {
 }
 
 export async function repostPost(post_id) {
-  return await apiRequest('/api/posts/' + post_id + '/reposts', {
+  const response = await apiRequest('/api/posts/' + post_id + '/reposts', {
     method: 'POST'
   })
+  invalidatePostRelatedCaches()
+  return response
 }
 
 export async function unrepostPost(post_id) {
-  return await apiRequest('/api/posts/' + post_id + '/reposts', {
+  const response = await apiRequest('/api/posts/' + post_id + '/reposts', {
     method: 'DELETE'
   })
+  invalidatePostRelatedCaches()
+  return response
 }
 
 export async function bookmarkPost(post_id) {

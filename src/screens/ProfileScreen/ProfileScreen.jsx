@@ -41,7 +41,13 @@ import { blockUser, unblockUser } from '../../services/moderationService'
 import { createOrGetConversation } from '../../services/conversationService'
 import { getPosts } from '../../services/postService'
 import { prepareAvatarFile } from '../../utils/imageOptimizer'
-import { fetchWithCache, getCachedData, invalidateCache } from '../../utils/memoryCache'
+import {
+  CACHE_TTL,
+  SHARED_CACHE_KEYS,
+  fetchWithCache,
+  getCachedData,
+  invalidateCache
+} from '../../utils/memoryCache'
 import Avatar from '../../Components/UI/Avatar'
 import PostCard from '../../Components/Post/PostCard'
 import Alert from '../../Components/Alert/Alert'
@@ -312,10 +318,14 @@ export default function ProfileScreen() {
       }
 
       if (!isOwnRoute) {
-        fetchWithCache(userCacheKey, async () => {
-          const res = await getUserById(targetUserId)
-          return res.data?.user ?? null
-        })
+        fetchWithCache(
+          userCacheKey,
+          async () => {
+            const res = await getUserById(targetUserId)
+            return res.data?.user ?? null
+          },
+          { ttlMs: CACHE_TTL.PROFILE }
+        )
           .then((userData) => {
             if (isMounted) {
               setProfile(userData)
@@ -333,13 +343,17 @@ export default function ProfileScreen() {
           })
       }
 
-      fetchWithCache(postsCacheKey, async () => {
-        const postsRes = await getPosts({ user_id: targetUserId, page: 1, limit: 20 })
-        return {
-          posts: postsRes.data?.posts ?? [],
-          hasMore: Boolean(postsRes.data?.pagination?.has_more)
-        }
-      })
+      fetchWithCache(
+        postsCacheKey,
+        async () => {
+          const postsRes = await getPosts({ user_id: targetUserId, page: 1, limit: 20 })
+          return {
+            posts: postsRes.data?.posts ?? [],
+            hasMore: Boolean(postsRes.data?.pagination?.has_more)
+          }
+        },
+        { ttlMs: CACHE_TTL.PROFILE }
+      )
         .then((postsPayload) => {
           if (!isMounted) return
           setPosts(postsPayload.posts)
@@ -355,22 +369,26 @@ export default function ProfileScreen() {
           if (isMounted) setLoadingPosts(false)
         })
 
-      fetchWithCache(followsCacheKey, async () => {
-        const followRequests = [
-          getFollowers(targetUserId),
-          getFollowing(targetUserId)
-        ]
-        if (!isOwnRoute) {
-          followRequests.push(getFollowStatus(targetUserId))
-        }
-        const [followersRes, followingRes, statusRes] = await Promise.all(followRequests)
-        return {
-          followers: followersRes.data?.followers ?? [],
-          following: followingRes.data?.following ?? [],
-          isFollowing: !isOwnRoute && statusRes ? Boolean(statusRes.data?.is_following) : false,
-          followsMe: !isOwnRoute && statusRes ? Boolean(statusRes.data?.follows_me) : false
-        }
-      })
+      fetchWithCache(
+        followsCacheKey,
+        async () => {
+          const followRequests = [
+            getFollowers(targetUserId),
+            getFollowing(targetUserId)
+          ]
+          if (!isOwnRoute) {
+            followRequests.push(getFollowStatus(targetUserId))
+          }
+          const [followersRes, followingRes, statusRes] = await Promise.all(followRequests)
+          return {
+            followers: followersRes.data?.followers ?? [],
+            following: followingRes.data?.following ?? [],
+            isFollowing: !isOwnRoute && statusRes ? Boolean(statusRes.data?.is_following) : false,
+            followsMe: !isOwnRoute && statusRes ? Boolean(statusRes.data?.follows_me) : false
+          }
+        },
+        { ttlMs: CACHE_TTL.PROFILE }
+      )
         .then((followsPayload) => {
           if (!isMounted) return
           setFollowers(followsPayload.followers)
@@ -682,6 +700,7 @@ export default function ProfileScreen() {
       }
       invalidateCache('feed:posts')
       invalidateCache(`profile:follows:${targetUserId}:`)
+      invalidateCache(SHARED_CACHE_KEYS.PUBLIC_USERS_PAGE1)
       invalidateCache('explore:for-you:users:')
       invalidateCache('explore:people:')
       if (currentUser?._id) {

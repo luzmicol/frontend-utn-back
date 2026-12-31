@@ -11,7 +11,13 @@ import {
   joinCommunity,
   leaveCommunity
 } from '../../services/communityService'
-import { fetchWithCache, getCachedData, invalidateCache } from '../../utils/memoryCache'
+import {
+  CACHE_TTL,
+  SHARED_CACHE_KEYS,
+  fetchWithCache,
+  getCachedData,
+  invalidateCache
+} from '../../utils/memoryCache'
 import PostCard from '../../Components/Post/PostCard'
 import Avatar from '../../Components/UI/Avatar'
 import Alert from '../../Components/Alert/Alert'
@@ -228,14 +234,26 @@ export default function ExploreScreen() {
     if (activeTab !== 'for_you' || forYouLoadedRef.current) return
     let isMounted = true
     const force = retryTick.for_you > 0
-    const usersKey = `explore:for-you:users:${currentUserId || 'anon'}`
+    const usersKey = SHARED_CACHE_KEYS.PUBLIC_USERS_PAGE1
     const postsKey = 'explore:for-you:posts'
 
-    const cachedUsers = !force ? getCachedData(usersKey)?.data : null
-    const cachedAllComms = !force ? getCachedData('communities:all')?.data : null
-    const cachedMyComms = !force ? getCachedData('communities:me')?.data : null
+    const deriveSuggestedUsers = (rawList) => {
+      const filtered = (rawList || []).filter(
+        (u) => String(u._id) !== String(currentUserId)
+      )
+      const notFollowing = filtered
+        .filter((u) => !u.is_following)
+        .slice(0, FOR_YOU_PEOPLE_LIMIT)
+      return notFollowing.length > 0
+        ? notFollowing
+        : filtered.slice(0, FOR_YOU_PEOPLE_LIMIT)
+    }
+
+    const cachedRawUsers = !force ? getCachedData(usersKey)?.data : null
+    const cachedAllComms = !force ? getCachedData(SHARED_CACHE_KEYS.COMMUNITIES_ALL)?.data : null
+    const cachedMyComms = !force ? getCachedData(SHARED_CACHE_KEYS.COMMUNITIES_ME)?.data : null
     const cachedPosts = !force ? getCachedData(postsKey)?.data : null
-    const hasAllCached = Boolean(cachedUsers && cachedAllComms && cachedMyComms && cachedPosts)
+    const hasAllCached = Boolean(cachedRawUsers && cachedAllComms && cachedMyComms && cachedPosts)
 
     if (hasAllCached) {
       const mySet = new Set(cachedMyComms.map((c) => String(c._id)))
@@ -244,7 +262,7 @@ export default function ExploreScreen() {
         .slice(0, FOR_YOU_COMMUNITIES_LIMIT)
       Promise.resolve().then(() => {
         if (!isMounted) return
-        setForYouPeople(cachedUsers)
+        setForYouPeople(deriveSuggestedUsers(cachedRawUsers))
         setForYouCommunities(suggestedComms)
         setForYouPosts(cachedPosts.posts)
         setForYouPostsPage(1)
@@ -261,38 +279,30 @@ export default function ExploreScreen() {
           setForYouLoading(true)
         }
         setForYouError(null)
-        const [fallbackUsers, allComms, myComms, forYouPostsPayload] = await Promise.all([
+        const [rawUsers, allComms, myComms, forYouPostsPayload] = await Promise.all([
           fetchWithCache(
             usersKey,
             async () => {
-              const usersRes = await getUsers({ page: 1, limit: 10 })
-              const rawUsers = (usersRes.data?.users ?? []).filter(
-                (u) => String(u._id) !== String(currentUserId)
-              )
-              const suggestedUsers = rawUsers
-                .filter((u) => !u.is_following)
-                .slice(0, FOR_YOU_PEOPLE_LIMIT)
-              return suggestedUsers.length > 0
-                ? suggestedUsers
-                : rawUsers.slice(0, FOR_YOU_PEOPLE_LIMIT)
+              const usersRes = await getUsers({ page: 1, limit: PEOPLE_PAGE_LIMIT })
+              return usersRes.data?.users ?? []
             },
-            { force }
+            { force, ttlMs: CACHE_TTL.SUGGESTIONS }
           ),
           fetchWithCache(
-            'communities:all',
+            SHARED_CACHE_KEYS.COMMUNITIES_ALL,
             async () => {
               const res = await getCommunities()
               return res.data?.communities ?? []
             },
-            { force }
+            { force, ttlMs: CACHE_TTL.COMMUNITIES }
           ),
           fetchWithCache(
-            'communities:me',
+            SHARED_CACHE_KEYS.COMMUNITIES_ME,
             async () => {
               const res = await getMyCommunities()
               return res.data?.communities ?? []
             },
-            { force }
+            { force, ttlMs: CACHE_TTL.COMMUNITIES }
           ),
           fetchWithCache(
             postsKey,
@@ -303,7 +313,7 @@ export default function ExploreScreen() {
                 hasMore: Boolean(res.data?.pagination?.has_more)
               }
             },
-            { force }
+            { force, ttlMs: CACHE_TTL.EXPLORE_POSTS }
           )
         ])
 
@@ -314,7 +324,7 @@ export default function ExploreScreen() {
           .filter((c) => !mySet.has(String(c._id)))
           .slice(0, FOR_YOU_COMMUNITIES_LIMIT)
 
-        setForYouPeople(fallbackUsers)
+        setForYouPeople(deriveSuggestedUsers(rawUsers))
         setForYouCommunities(suggestedComms)
         setForYouPosts(forYouPostsPayload.posts)
         setForYouPostsPage(1)
@@ -371,7 +381,7 @@ export default function ExploreScreen() {
               hasMore: Boolean(res.data?.pagination?.has_more)
             }
           },
-          { force }
+          { force, ttlMs: CACHE_TTL.TRENDING }
         )
         if (!isMounted) return
 
@@ -670,11 +680,12 @@ export default function ExploreScreen() {
       setPeople(updateList)
       setForYouPeople(updateList)
       invalidateCache(`profile:follows:${id}:`)
-      invalidateCache('explore:for-you:users:')
+      invalidateCache(SHARED_CACHE_KEYS.PUBLIC_USERS_PAGE1)
       invalidateCache('explore:people:')
+      invalidateCache('explore:for-you:posts')
+      invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
       if (currentUserId) {
         invalidateCache(`profile:follows:${currentUserId}:`)
-        invalidateCache(`suggestions:following:${currentUserId}`)
       }
       if (nextFollowing) {
         setForYouPosts((prev) =>
@@ -740,8 +751,9 @@ export default function ExploreScreen() {
           .filter((c) => !nextMySet.has(String(c._id)))
           .slice(0, FOR_YOU_COMMUNITIES_LIMIT)
       )
-      invalidateCache('communities:me')
-      invalidateCache('feed:posts')
+      invalidateCache(SHARED_CACHE_KEYS.COMMUNITIES_ALL)
+      invalidateCache(SHARED_CACHE_KEYS.COMMUNITIES_ME)
+      invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
     } catch (err) {
       setCommunitiesError(err.message || 'No se pudo unir a la comunidad.')
     } finally {
@@ -776,8 +788,9 @@ export default function ExploreScreen() {
           .filter((c) => !nextMySet.has(String(c._id)))
           .slice(0, FOR_YOU_COMMUNITIES_LIMIT)
       )
-      invalidateCache('communities:me')
-      invalidateCache('feed:posts')
+      invalidateCache(SHARED_CACHE_KEYS.COMMUNITIES_ALL)
+      invalidateCache(SHARED_CACHE_KEYS.COMMUNITIES_ME)
+      invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
     } catch (err) {
       setCommunitiesError(err.message || 'No se pudo abandonar la comunidad.')
     } finally {

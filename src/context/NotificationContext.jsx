@@ -2,9 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from './AuthContext'
 import { useSocket } from './SocketContext'
 import { getUnreadCount } from '../services/notificationService'
+import { SHARED_CACHE_KEYS, invalidateCache } from '../utils/memoryCache'
 
 const NotificationContext = createContext(null)
-const POLL_INTERVAL_MS = 15000
+const POLL_INTERVAL_MS = 30000
+const VISIBILITY_COOLDOWN_MS = 10000
 
 export function NotificationProvider({ children }) {
   const { user } = useAuth()
@@ -12,6 +14,7 @@ export function NotificationProvider({ children }) {
   const userId = user?._id || null
   const [unreadCount, setUnreadCount] = useState(0)
   const inFlightRef = useRef(false)
+  const lastFetchedAtRef = useRef(0)
 
   const refreshUnreadCount = useCallback(async () => {
     if (!userId) {
@@ -22,6 +25,7 @@ export function NotificationProvider({ children }) {
     inFlightRef.current = true
     try {
       const res = await getUnreadCount()
+      lastFetchedAtRef.current = Date.now()
       setUnreadCount(res.data?.unread_count ?? 0)
     } catch {
       // Silencioso en polling
@@ -34,6 +38,7 @@ export function NotificationProvider({ children }) {
     if (!userId || !socket || !isConnected) return
     const handleNewNotification = () => {
       setUnreadCount((prev) => prev + 1)
+      invalidateCache(SHARED_CACHE_KEYS.NOTIFICATIONS_LIST)
     }
     socket.on('notification:new', handleNewNotification)
     return () => {
@@ -51,6 +56,7 @@ export function NotificationProvider({ children }) {
       inFlightRef.current = true
       try {
         const res = await getUnreadCount()
+        lastFetchedAtRef.current = Date.now()
         if (isMounted) {
           setUnreadCount(res.data?.unread_count ?? 0)
         }
@@ -72,7 +78,10 @@ export function NotificationProvider({ children }) {
         }, POLL_INTERVAL_MS)
 
     function handleVisibilityChange() {
-      if (document.visibilityState === 'visible') {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastFetchedAtRef.current >= VISIBILITY_COOLDOWN_MS
+      ) {
         pollUnread()
       }
     }
