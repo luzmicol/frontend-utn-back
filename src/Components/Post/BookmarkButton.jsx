@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Bookmark } from 'lucide-react'
 import { bookmarkPost, unbookmarkPost } from '../../services/postService'
 
@@ -12,15 +12,18 @@ export default function BookmarkButton({
   const [prevInitial, setPrevInitial] = useState(Boolean(initialBookmarked))
   const [bookmarked, setBookmarked] = useState(Boolean(initialBookmarked))
   const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
 
   if (Boolean(initialBookmarked) !== prevInitial) {
     setPrevInitial(Boolean(initialBookmarked))
     setBookmarked(Boolean(initialBookmarked))
   }
 
-  async function handleToggle() {
-    if (busy) return
+  async function handleToggle(event) {
+    event?.stopPropagation?.()
+    if (busyRef.current || busy) return
 
+    busyRef.current = true
     const prevBookmarked = bookmarked
     const nextBookmarked = !prevBookmarked
 
@@ -52,6 +55,7 @@ export default function BookmarkButton({
         onError(err.message || 'No se pudo actualizar el guardado.')
       }
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }
@@ -61,7 +65,7 @@ export default function BookmarkButton({
       type='button'
       className={`post-card__action-pill post-card__action-pill--bookmark${bookmarked ? ' post-card__action-pill--bookmarked' : ''}`}
       onClick={handleToggle}
-      disabled={busy}
+      aria-disabled={busy}
       aria-pressed={bookmarked}
       aria-busy={busy}
       aria-label={bookmarked ? 'Quitar de guardados' : 'Guardar publicacion'}

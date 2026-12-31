@@ -22,6 +22,7 @@ export default function LikeButton({
   const [likesCount, setLikesCount] = useState(initialLikesCount ?? 0)
   const [likedByMe, setLikedByMe] = useState(Boolean(initialLikedByMe))
   const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
   const mutationSeqRef = useRef(0)
   const hasUserInteractedRef = useRef(false)
 
@@ -48,6 +49,7 @@ export default function LikeButton({
   useEffect(() => {
     mutationSeqRef.current += 1
     hasUserInteractedRef.current = false
+    busyRef.current = false
   }, [postId, currentUserId])
 
   useEffect(() => {
@@ -80,11 +82,13 @@ export default function LikeButton({
     }
   }, [postId, currentUserId, hasInitialData])
 
-  async function handleToggle() {
-    if (busy) return
+  async function handleToggle(event) {
+    event?.stopPropagation?.()
+    if (busyRef.current || busy) return
 
     const seq = ++mutationSeqRef.current
     hasUserInteractedRef.current = true
+    busyRef.current = true
 
     const prevLiked = likedByMe
     const prevCount = likesCount
@@ -117,6 +121,7 @@ export default function LikeButton({
       }
     } finally {
       if (seq === mutationSeqRef.current) {
+        busyRef.current = false
         setBusy(false)
       }
     }
@@ -127,7 +132,8 @@ export default function LikeButton({
       type='button'
       className={`post-card__action-pill${likedByMe ? ' post-card__action-pill--liked' : ''}`}
       onClick={handleToggle}
-      disabled={busy}
+      aria-disabled={busy}
+      aria-busy={busy}
       aria-pressed={likedByMe}
       aria-label={likedByMe ? 'Quitar me gusta' : 'Me gusta'}
       title={likedByMe ? 'Quitar me gusta' : 'Me gusta'}

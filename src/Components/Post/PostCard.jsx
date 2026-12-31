@@ -25,6 +25,10 @@ import BookmarkButton from './BookmarkButton'
 import SharePostModal from './SharePostModal'
 import CommentSection from './CommentSection'
 import VideoPlayer from './VideoPlayer'
+import {
+  shouldOpenPostViewerFromTarget,
+  stopCardEventPropagation
+} from '../../utils/postCardInteraction'
 import './PostCard.css'
 
 const MAX_LENGTH = 2000
@@ -203,11 +207,7 @@ export default function PostCard({
   function openViewerIfAllowed(event) {
     if (isEditing || confirmDelete || !postViewer) return
     if (window.getSelection && window.getSelection().toString().trim()) return
-    if (
-      event.target?.closest?.(
-        'a, button, input, textarea, select, [role="button"], [role="menu"], .comment-section, .post-card__edit-form, .post-card__menu-wrap'
-      )
-    ) {
+    if (!shouldOpenPostViewerFromTarget(event.target)) {
       return
     }
     postViewer.openPostViewer({
@@ -495,11 +495,14 @@ export default function PostCard({
         </div>
 
         {canManagePost && !isEditing && !confirmDelete && (
-          <div className='post-card__menu-wrap' ref={menuRef}>
+          <div className='post-card__menu-wrap' ref={menuRef} onClick={stopCardEventPropagation}>
             <button
               type='button'
               className={`post-card__menu-trigger${menuOpen ? ' post-card__menu-trigger--open' : ''}`}
-              onClick={() => setOpenMenuPostId((prev) => (prev === post._id ? null : post._id))}
+              onClick={(e) => {
+                e.stopPropagation()
+                setOpenMenuPostId((prev) => (prev === post._id ? null : post._id))
+              }}
               aria-label='Opciones de la publicación'
               aria-haspopup='menu'
               aria-expanded={menuOpen}
@@ -855,7 +858,7 @@ export default function PostCard({
       )}
 
       {confirmDelete && (
-        <div className='post-card__confirm'>
+        <div className='post-card__confirm' onClick={stopCardEventPropagation}>
           <span className='post-card__confirm-text'>
             ¿Seguro que querés eliminar esta publicación?
           </span>
@@ -882,7 +885,7 @@ export default function PostCard({
 
       {actionError && <Alert variant='error'>{actionError}</Alert>}
 
-      <footer className='post-card__interactions'>
+      <footer className='post-card__interactions' onClick={stopCardEventPropagation}>
         <LikeButton
           postId={post._id}
           initialLikesCount={post.likes_count}
@@ -903,7 +906,10 @@ export default function PostCard({
         <button
           type='button'
           className={`post-card__action-pill${showComments ? ' post-card__action-pill--active' : ''}`}
-          onClick={() => setShowComments((prev) => !prev)}
+          onClick={(e) => {
+            e.stopPropagation()
+            setShowComments((prev) => !prev)
+          }}
           aria-expanded={showComments}
           aria-label='Comentarios'
           title='Comentarios'
@@ -915,7 +921,10 @@ export default function PostCard({
         <button
           type='button'
           className='post-card__action-pill'
-          onClick={() => setShowShareModal(true)}
+          onClick={(e) => {
+            e.stopPropagation()
+            setShowShareModal(true)
+          }}
           aria-label='Compartir publicación'
           title='Compartir por mensaje'
         >

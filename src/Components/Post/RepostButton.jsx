@@ -23,6 +23,7 @@ export default function RepostButton({
   const [repostsCount, setRepostsCount] = useState(initialRepostsCount ?? 0)
   const [repostedByMe, setRepostedByMe] = useState(Boolean(initialRepostedByMe))
   const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
   const mutationSeqRef = useRef(0)
   const hasUserInteractedRef = useRef(false)
 
@@ -49,6 +50,7 @@ export default function RepostButton({
   useEffect(() => {
     mutationSeqRef.current += 1
     hasUserInteractedRef.current = false
+    busyRef.current = false
   }, [postId, currentUserId])
 
   useEffect(() => {
@@ -90,11 +92,13 @@ export default function RepostButton({
     }
   }, [postId, currentUserId, hasInitialData, onRepostInfoChange])
 
-  async function handleToggle() {
-    if (busy) return
+  async function handleToggle(event) {
+    event?.stopPropagation?.()
+    if (busyRef.current || busy) return
 
     const seq = ++mutationSeqRef.current
     hasUserInteractedRef.current = true
+    busyRef.current = true
 
     const prevReposted = repostedByMe
     const prevCount = repostsCount
@@ -149,6 +153,7 @@ export default function RepostButton({
       }
     } finally {
       if (seq === mutationSeqRef.current) {
+        busyRef.current = false
         setBusy(false)
       }
     }
@@ -159,7 +164,8 @@ export default function RepostButton({
       type='button'
       className={`post-card__action-pill${repostedByMe ? ' post-card__action-pill--reposted' : ''}`}
       onClick={handleToggle}
-      disabled={busy}
+      aria-disabled={busy}
+      aria-busy={busy}
       aria-pressed={repostedByMe}
       aria-label={repostedByMe ? 'Deshacer repost' : 'Repostear publicacion'}
     >

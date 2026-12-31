@@ -388,6 +388,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  touch-action: manipulation;
   min-height: 36px;
   min-width: 36px;
   padding: 6px 11px;

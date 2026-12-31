@@ -53,7 +53,7 @@
 @media (max-width: 767px) {
   .scroll-top-btn {
     right: 16px;
-    bottom: calc(var(--mobile-nav-height, 64px) + 16px);
+    bottom: calc(var(--mobile-nav-height, 64px) + env(safe-area-inset-bottom, 0px) + 60px);
     width: 42px;
     height: 42px;
   }
