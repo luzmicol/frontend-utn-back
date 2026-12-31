@@ -9,9 +9,9 @@
     gap: 16px;
     width: 292px;
     position: fixed;
-    top: 32px;
+    top: calc(var(--desktop-topbar-height, 64px) + 24px);
     right: max(24px, calc((100vw - var(--sidebar-width) - 984px) / 2));
-    max-height: calc(100dvh - 56px);
+    max-height: calc(100dvh - var(--desktop-topbar-height, 64px) - 40px);
     overflow-y: auto;
     z-index: 10;
   }

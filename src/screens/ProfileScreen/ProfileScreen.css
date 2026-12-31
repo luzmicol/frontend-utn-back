@@ -512,12 +512,12 @@
   transform: none;
 }
 
-/* ---------- Estadísticas Discretas e Integradas ---------- */
+/* ---------- Estadísticas Discretas en Una Sola Fila ---------- */
 .profile-metrics {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 6px;
   padding: 2px 0;
   background: transparent;
   border: none;
@@ -525,34 +525,26 @@
   box-shadow: none;
 }
 
-.profile-metrics__divider {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  opacity: 0.45;
-}
-
 .profile-metric {
   display: inline-flex;
   flex-direction: row;
   align-items: baseline;
   justify-content: flex-start;
-  gap: 5px;
-  padding: 2px 4px;
+  gap: 4px;
+  padding: 2px 0;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.81rem;
+  font-size: 0.8rem;
   font-weight: 400;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   min-width: 0;
 }
 
 .profile-metric span {
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -564,6 +556,7 @@
   letter-spacing: -0.01em;
   color: var(--text);
   line-height: 1.2;
+  flex-shrink: 0;
 }
 
 .profile-metric--interactive {
@@ -1029,12 +1022,14 @@
   }
 
   .profile-metric {
-    padding: 6px 4px;
-    font-size: 0.72rem;
+    justify-content: center;
+    padding: 2px 0;
+    font-size: 0.74rem;
+    gap: 3px;
   }
 
   .profile-metric strong {
-    font-size: 0.98rem;
+    font-size: 0.82rem;
   }
 
   .profile-tab {

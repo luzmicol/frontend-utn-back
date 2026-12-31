@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Flame, Search, Sparkles, UserCheck, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { followUser, getUsers, unfollowUser } from '../../services/userService'
@@ -50,8 +50,10 @@ function mergeUniqueById(existing, incoming) {
 export default function ExploreScreen() {
   const { user: currentUser } = useAuth()
   const currentUserId = currentUser?._id || null
+  const [searchParams] = useSearchParams()
+  const initialQuery = (searchParams.get('q') || '').trim()
 
-  const [activeTab, setActiveTab] = useState('for_you')
+  const [activeTab, setActiveTab] = useState(() => (initialQuery ? 'people' : 'for_you'))
 
   // Estado de "Para vos"
   const [forYouPeople, setForYouPeople] = useState([])
@@ -77,8 +79,8 @@ export default function ExploreScreen() {
   const [people, setPeople] = useState([])
   const [peoplePage, setPeoplePage] = useState(1)
   const [peopleHasMore, setPeopleHasMore] = useState(false)
-  const [peopleQuery, setPeopleQuery] = useState('')
-  const [debouncedPeopleQuery, setDebouncedPeopleQuery] = useState('')
+  const [peopleQuery, setPeopleQuery] = useState(() => initialQuery)
+  const [debouncedPeopleQuery, setDebouncedPeopleQuery] = useState(() => initialQuery)
   const [peopleLoading, setPeopleLoading] = useState(false)
   const [peopleLoadingMore, setPeopleLoadingMore] = useState(false)
   const [peopleError, setPeopleError] = useState(null)

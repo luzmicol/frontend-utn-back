@@ -1,7 +1,6 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, PenSquare, LogOut, Shield } from 'lucide-react'
+import { PenSquare, LogOut, Shield } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
 import { useTheme } from '../../context/ThemeContext'
 import { NAV_ITEMS } from './navItems'
@@ -12,13 +11,13 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
   const location = useLocation()
   const { user } = useAuth()
   const isStaff = user?.rol === 'moderator' || user?.rol === 'admin'
-  const { unreadCount } = useNotifications()
   const { unreadMessagesCount } = useUnreadMessages()
   const { resolvedTheme } = useTheme()
   const logoSrc = resolvedTheme === 'light' ? '/loop-wordmark-dark.png' : '/loop-wordmark.png'
-  const badgeText = unreadCount > 99 ? '99+' : String(unreadCount)
   const messagesBadgeText =
     unreadMessagesCount > 99 ? '99+' : String(unreadMessagesCount)
+  // Perfil y Notificaciones pasan a la barra superior en desktop para evitar duplicados
+  const desktopNavItems = NAV_ITEMS.filter((item) => item.to !== '/profile')
 
   function handleCreatePostClick() {
     navigate('/', { state: { focusComposer: Date.now() } })
@@ -41,7 +40,7 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
         </Link>
 
         <nav className='sidebar__nav'>
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+          {desktopNavItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -64,19 +63,6 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
               )}
             </NavLink>
           ))}
-
-          <NavLink
-            to='/notifications'
-            className={({ isActive }) =>
-              `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
-            }
-          >
-            <Bell size={20} strokeWidth={2} />
-            <span>Notificaciones</span>
-            {unreadCount > 0 && (
-              <span className='sidebar__badge'>{badgeText}</span>
-            )}
-          </NavLink>
 
           {isStaff && (
             <NavLink

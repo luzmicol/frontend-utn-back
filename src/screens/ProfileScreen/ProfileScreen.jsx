@@ -1078,7 +1078,6 @@ export default function ProfileScreen() {
                   <strong>{posts.length}</strong>
                   <span>Publicaciones</span>
                 </button>
-                <span className='profile-metrics__divider' aria-hidden='true' />
                 <button
                   type='button'
                   className={`profile-metric profile-metric--interactive${activeTab === 'followers' ? ' profile-metric--active' : ''}`}
@@ -1087,7 +1086,6 @@ export default function ProfileScreen() {
                   <strong>{followers.length}</strong>
                   <span>Seguidores</span>
                 </button>
-                <span className='profile-metrics__divider' aria-hidden='true' />
                 <button
                   type='button'
                   className={`profile-metric profile-metric--interactive${activeTab === 'following' ? ' profile-metric--active' : ''}`}
