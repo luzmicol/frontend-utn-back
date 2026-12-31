@@ -39,6 +39,9 @@ export function isAuthTokenExpired(token) {
     }
 }
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 20000
+const UPLOAD_REQUEST_TIMEOUT_MS = 60000
+
 function getNonJsonErrorMessage(status) {
     if (status === 413) {
         return 'Las imágenes seleccionadas superan el tamaño máximo permitido por el servidor. Probá con menos fotos o imágenes más livianas.'
@@ -54,6 +57,12 @@ function getNonJsonErrorMessage(status) {
     }
     if (status === 404) {
         return 'El recurso solicitado no fue encontrado.'
+    }
+    if (status === 409) {
+        return 'La acción entró en conflicto con el estado actual. Actualizá e intentá nuevamente.'
+    }
+    if (status === 429) {
+        return 'Demasiadas solicitudes en poco tiempo. Esperá unos segundos e intentá nuevamente.'
     }
     if (status >= 500) {
         return `El servidor encontró un error al procesar la solicitud (HTTP ${status}).`
@@ -72,7 +81,15 @@ async function readResponseBody(response_http) {
         }
     }
 
-    return response_http.json()
+    try {
+        return await response_http.json()
+    } catch {
+        return {
+            ok: false,
+            status: response_http.status,
+            message: getNonJsonErrorMessage(response_http.status)
+        }
+    }
 }
 
 function createApiError(response_body, status) {
@@ -82,7 +99,10 @@ function createApiError(response_body, status) {
     return error
 }
 
-export async function apiRequest(endpoint, { method = 'GET', body, headers = {}, auth = true, keepalive = false } = {}) {
+export async function apiRequest(
+    endpoint,
+    { method = 'GET', body, headers = {}, auth = true, keepalive = false, timeoutMs = null, signal = null } = {}
+) {
     if (!API_URL) {
         const config_error = new Error('La configuracion del servidor no esta disponible.')
         config_error.status = null
@@ -108,6 +128,30 @@ export async function apiRequest(endpoint, { method = 'GET', body, headers = {},
         request_headers['Authorization'] = `Bearer ${token}`
     }
 
+    const effectiveTimeoutMs = typeof timeoutMs === 'number' && timeoutMs > 0
+        ? timeoutMs
+        : (isFormData ? UPLOAD_REQUEST_TIMEOUT_MS : DEFAULT_REQUEST_TIMEOUT_MS)
+
+    const controller = !keepalive && typeof AbortController !== 'undefined' ? new AbortController() : null
+    let timedOut = false
+    let timeoutId = null
+
+    const onExternalAbort = () => {
+        if (controller) controller.abort()
+    }
+
+    if (controller) {
+        if (signal?.aborted) {
+            controller.abort()
+        } else if (signal) {
+            signal.addEventListener('abort', onExternalAbort, { once: true })
+        }
+        timeoutId = setTimeout(() => {
+            timedOut = true
+            controller.abort()
+        }, effectiveTimeoutMs)
+    }
+
     let response_http
 
     try {
@@ -115,14 +159,35 @@ export async function apiRequest(endpoint, { method = 'GET', body, headers = {},
             method,
             headers: request_headers,
             body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
-            ...(keepalive ? { keepalive: true } : {})
+            ...(keepalive ? { keepalive: true } : {}),
+            ...(controller ? { signal: controller.signal } : signal ? { signal } : {})
         })
-    } catch {
+    } catch (fetchErr) {
+        if (timedOut) {
+            const timeout_error = new Error('La solicitud tardó demasiado en responder. Probá de nuevo en unos segundos.')
+            timeout_error.status = null
+            timeout_error.code = 'TIMEOUT_ERROR'
+            timeout_error.isTimeout = true
+            timeout_error.isNetworkError = true
+            throw timeout_error
+        }
+        if (fetchErr?.name === 'AbortError' && signal?.aborted) {
+            const abort_error = new Error('La solicitud fue cancelada.')
+            abort_error.status = null
+            abort_error.code = 'ABORTED'
+            abort_error.isAbort = true
+            throw abort_error
+        }
         const network_error = new Error('No se pudo conectar con el servidor. Probá de nuevo en unos minutos.')
         network_error.status = null
         network_error.code = 'NETWORK_ERROR'
         network_error.isNetworkError = true
         throw network_error
+    } finally {
+        if (timeoutId) clearTimeout(timeoutId)
+        if (signal && controller) {
+            signal.removeEventListener('abort', onExternalAbort)
+        }
     }
 
     const response_body = await readResponseBody(response_http)

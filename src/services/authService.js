@@ -31,6 +31,12 @@ export async function deleteMyAccount(confirmation_phrase) {
     })
 }
 
+export async function logoutAllSessions() {
+    return await apiRequest('/api/auth/logout-all', {
+        method: 'POST'
+    })
+}
+
 export async function verifyEmail(verification_token) {
     return await apiRequest('/api/auth/verify', {
         method: 'POST',

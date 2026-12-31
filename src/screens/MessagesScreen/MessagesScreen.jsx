@@ -61,7 +61,7 @@ function InboxSkeleton() {
 
 export default function MessagesScreen() {
   const { user: currentUser } = useAuth()
-  const { isConnected, onlineUsers, checkPresence } = useSocket()
+  const { socket, isConnected, onlineUsers, checkPresence } = useSocket()
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -81,13 +81,22 @@ export default function MessagesScreen() {
     [setSearchParams]
   )
 
-  // Detecta cambios posteriores en location.state.conversationId y limpia el estado de navegacion
+  // Detecta cambios posteriores en location.state (conversationId u openedConversation desde Profile)
   useEffect(() => {
     const incomingId = location.state?.conversationId
+    const openedConv = location.state?.openedConversation
+    if (openedConv?._id) {
+      Promise.resolve().then(() => {
+        setConversations((prev) => {
+          const exists = prev.some((c) => c._id === openedConv._id)
+          return exists ? prev : [openedConv, ...prev]
+        })
+      })
+    }
     if (!incomingId) return
 
     navigate(`/messages?chat=${encodeURIComponent(incomingId)}`, { replace: true, state: null })
-  }, [location.state?.conversationId, navigate])
+  }, [location.state?.conversationId, location.state?.openedConversation, navigate])
   const [loading, setLoading] = useState(() => !cachedConversations)
   const [error, setError] = useState(null)
 
@@ -102,15 +111,19 @@ export default function MessagesScreen() {
   useEffect(() => {
     let isMounted = true
 
-    async function fetchInbox(silent) {
+    async function fetchInbox(silent, force = false) {
       if (inboxInFlightRef.current) return
       inboxInFlightRef.current = true
       const hasCached = Boolean(getCachedData(CONVERSATIONS_CACHE_KEY)?.data)
       try {
-        const list = await fetchWithCache(CONVERSATIONS_CACHE_KEY, async () => {
-          const res = await getConversations()
-          return res.data?.conversations ?? []
-        })
+        const list = await fetchWithCache(
+          CONVERSATIONS_CACHE_KEY,
+          async () => {
+            const res = await getConversations()
+            return res.data?.conversations ?? []
+          },
+          { force }
+        )
         if (isMounted) {
           setConversations(list)
           if (!silent) setError(null)
@@ -125,28 +138,38 @@ export default function MessagesScreen() {
       }
     }
 
-    fetchInbox(false)
+    fetchInbox(false, false)
 
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        fetchInbox(true)
+        fetchInbox(true, true)
       }
     }, INBOX_POLL_MS)
 
     function handleVisibilityChange() {
       if (document.visibilityState === 'visible') {
-        fetchInbox(true)
+        fetchInbox(true, true)
       }
     }
 
+    function handleSocketConversationUpdated() {
+      fetchInbox(true, true)
+    }
+
     document.addEventListener('visibilitychange', handleVisibilityChange)
+    if (socket) {
+      socket.on('conversation:updated', handleSocketConversationUpdated)
+    }
 
     return () => {
       isMounted = false
       clearInterval(interval)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+      if (socket) {
+        socket.off('conversation:updated', handleSocketConversationUpdated)
+      }
     }
-  }, [])
+  }, [socket])
 
   // Clave estable de contactos 1:1 para evitar emitir presence:check en cada poll del inbox
   const peerIdsKey = useMemo(() => {
@@ -532,6 +555,21 @@ export default function MessagesScreen() {
                   return next
                 })
                 setSelectedId(null)
+              }}
+              onConversationDeleted={(deletedId) => {
+                setConversations((prev) => {
+                  const next = prev.filter((c) => c._id !== deletedId)
+                  setCachedData(CONVERSATIONS_CACHE_KEY, next)
+                  return next
+                })
+                setSelectedId(null)
+              }}
+              onConversationMuted={(convId, muted) => {
+                setConversations((prev) => {
+                  const next = prev.map((c) => (c._id === convId ? { ...c, is_muted: muted } : c))
+                  setCachedData(CONVERSATIONS_CACHE_KEY, next)
+                  return next
+                })
               }}
               onGroupUpdated={(updatedGroup) => {
                 setConversations((prev) => {

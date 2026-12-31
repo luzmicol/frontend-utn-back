@@ -86,7 +86,12 @@ export default function PostCard({
   const { user } = useAuth()
   const postViewer = usePostViewer()
   const isAuthor = Boolean(user?._id && post.fk_id_usuario?._id === user._id)
-  const isModeratorOrAdmin = Boolean(user?.rol === 'admin' || user?.rol === 'moderator')
+  const isModeratorOrAdmin = Boolean(
+    user?.rol === 'superadmin' ||
+    user?.rol === 'admin' ||
+    user?.rol === 'moderator' ||
+    user?.rol === 'junior_moderator'
+  )
   const canEditPost = isAuthor
   const canDeleteOrModerate = isAuthor || isModeratorOrAdmin
   const canReportPost = Boolean(user?._id && !isAuthor)
@@ -407,6 +412,11 @@ export default function PostCard({
               <time dateTime={post.fecha_creacion}>
                 {formatDate(post.fecha_creacion)}
               </time>
+              {post.editado && (
+                <span className='post-card__edited-tag' title={post.fecha_edicion ? `Editado el ${formatDate(post.fecha_edicion)}` : 'Publicación editada'}>
+                  {' '}· Editado
+                </span>
+              )}
             </Link>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createReport } from '../../services/moderationService'
 import './ReportModal.css'
 
@@ -17,7 +17,8 @@ const RESOURCE_LABELS = {
   comment: 'comentario',
   user: 'perfil',
   community: 'comunidad',
-  message: 'mensaje'
+  message: 'mensaje',
+  conversation: 'conversación'
 }
 
 export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
@@ -26,6 +27,25 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
+  const selectRef = useRef(null)
+
+  useEffect(() => {
+    const prevFocused = document.activeElement
+    selectRef.current?.focus()
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      if (prevFocused && typeof prevFocused.focus === 'function') {
+        prevFocused.focus()
+      }
+    }
+  }, [onClose])
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -43,9 +63,9 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
   }
 
   return (
-    <div className='report-modal-backdrop' role='dialog' aria-modal='true' aria-label='Reportar contenido' onClick={onClose}>
+    <div className='report-modal-backdrop' role='dialog' aria-modal='true' aria-labelledby='report-modal-title' onClick={onClose}>
       <div className='report-modal-card' onClick={(e) => e.stopPropagation()}>
-        <h3>Reportar {RESOURCE_LABELS[tipoRecurso] || 'contenido'}</h3>
+        <h3 id='report-modal-title'>Reportar {RESOURCE_LABELS[tipoRecurso] || 'contenido'}</h3>
         {sent ? (
           <div>
             <p className='report-modal-muted'>Gracias. Tu denuncia fue enviada y será revisada por el equipo de moderación.</p>
@@ -55,7 +75,7 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
           </div>
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <select value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-label='Motivo del reporte'>
+            <select ref={selectRef} value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-label='Motivo del reporte'>
               {REASONS.map((r) => (
                 <option key={r.value} value={r.value}>{r.label}</option>
               ))}
@@ -64,6 +84,7 @@ export default function ReportModal({ tipoRecurso, recursoId, onClose }) {
               rows={3}
               maxLength={1000}
               placeholder='Detalles adicionales (opcional)...'
+              aria-label='Detalles adicionales del reporte'
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
             />

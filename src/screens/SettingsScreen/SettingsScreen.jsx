@@ -1,11 +1,27 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, Monitor, Moon, Palette, Sparkles, Sun, ShieldBan, Trash2 } from 'lucide-react'
+import { Bell, Check, LogOut, MessageSquareLock, Monitor, Moon, Palette, ShieldBan, Sparkles, Sun, Trash2, VolumeX } from 'lucide-react'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
 import { getBlockedUsers, unblockUser } from '../../services/moderationService'
-import { deleteMyAccount } from '../../services/authService'
+import { getMutedUsers, unmuteUser, updateMyPreferences } from '../../services/userService'
+import { deleteMyAccount, logoutAllSessions } from '../../services/authService'
 import './SettingsScreen.css'
+
+const DM_PRIVACY_OPTIONS = [
+  { id: 'all', label: 'Todos', description: 'Cualquier persona en LOOP puede iniciar una conversación contigo.' },
+  { id: 'following', label: 'Personas que sigo', description: 'Solo las cuentas a las que seguís pueden enviarte nuevos mensajes.' },
+  { id: 'none', label: 'Nadie', description: 'Nadie podrá iniciar nuevas conversaciones directas con tu cuenta.' }
+]
+
+const NOTIFICATION_CATEGORIES = [
+  { key: 'likes', label: 'Me gusta', description: 'Cuando alguien indica que le gusta una publicación tuya.' },
+  { key: 'comments', label: 'Comentarios', description: 'Cuando comentan tus publicaciones.' },
+  { key: 'mentions', label: 'Menciones', description: 'Cuando te mencionan con @username en publicaciones o comentarios.' },
+  { key: 'follows', label: 'Nuevos seguidores', description: 'Cuando alguien comienza a seguirte.' },
+  { key: 'messages', label: 'Mensajes privados', description: 'Alertas in-app cuando recibís nuevos mensajes.' },
+  { key: 'reposts', label: 'Reposts', description: 'Cuando alguien repostea una publicación tuya.' }
+]
 
 const THEME_OPTIONS = [
   {
@@ -37,15 +53,49 @@ export default function SettingsScreen() {
     setThemePreference,
     setAccentTheme
   } = useTheme()
-  const { logout } = useAuth()
+  const { user, setUser, refreshUser, logout } = useAuth()
   const navigate = useNavigate()
   const [blockedUsers, setBlockedUsers] = useState([])
   const [loadingBlocked, setLoadingBlocked] = useState(true)
   const [blockedError, setBlockedError] = useState('')
+  const [mutedUsers, setMutedUsers] = useState([])
+  const [loadingMuted, setLoadingMuted] = useState(true)
+  const [mutedError, setMutedError] = useState('')
+  const [dmPrivacy, setDmPrivacy] = useState(user?.dm_privacy || 'all')
+  const [notifPrefs, setNotifPrefs] = useState(() => ({
+    likes: user?.notification_preferences?.likes !== false,
+    comments: user?.notification_preferences?.comments !== false,
+    mentions: user?.notification_preferences?.mentions !== false,
+    follows: user?.notification_preferences?.follows !== false,
+    messages: user?.notification_preferences?.messages !== false,
+    reposts: user?.notification_preferences?.reposts !== false
+  }))
+  const [savingPrefs, setSavingPrefs] = useState(false)
+  const [prefsFeedback, setPrefsFeedback] = useState('')
+  const [prefsError, setPrefsError] = useState('')
+  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false)
+  const [loggingOutAll, setLoggingOutAll] = useState(false)
+  const [logoutAllError, setLogoutAllError] = useState('')
   const [deleteStep, setDeleteStep] = useState(0)
   const [deletePhrase, setDeletePhrase] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      if (user?.dm_privacy) setDmPrivacy(user.dm_privacy)
+      if (user?.notification_preferences) {
+        setNotifPrefs({
+          likes: user.notification_preferences.likes !== false,
+          comments: user.notification_preferences.comments !== false,
+          mentions: user.notification_preferences.mentions !== false,
+          follows: user.notification_preferences.follows !== false,
+          messages: user.notification_preferences.messages !== false,
+          reposts: user.notification_preferences.reposts !== false
+        })
+      }
+    })
+  }, [user?.dm_privacy, user?.notification_preferences])
 
   useEffect(() => {
     let active = true
@@ -59,8 +109,80 @@ export default function SettingsScreen() {
       .finally(() => {
         if (active) setLoadingBlocked(false)
       })
+    getMutedUsers()
+      .then((list) => {
+        if (active) setMutedUsers(list)
+      })
+      .catch((err) => {
+        if (active) setMutedError(err?.message || 'No se pudo cargar la lista de silenciados')
+      })
+      .finally(() => {
+        if (active) setLoadingMuted(false)
+      })
     return () => { active = false }
   }, [])
+
+  async function handleDmPrivacyChange(nextValue) {
+    const prev = dmPrivacy
+    setDmPrivacy(nextValue)
+    setSavingPrefs(true)
+    setPrefsError('')
+    setPrefsFeedback('')
+    try {
+      const res = await updateMyPreferences({ dm_privacy: nextValue })
+      if (res?.data?.user) setUser(res.data.user)
+      setPrefsFeedback('Privacidad de mensajes guardada.')
+    } catch (err) {
+      setDmPrivacy(prev)
+      setPrefsError(err?.message || 'No se pudo guardar la privacidad de mensajes')
+    } finally {
+      setSavingPrefs(false)
+    }
+  }
+
+  async function handleToggleNotifPref(key) {
+    const nextPrefs = { ...notifPrefs, [key]: !notifPrefs[key] }
+    const prevPrefs = notifPrefs
+    setNotifPrefs(nextPrefs)
+    setSavingPrefs(true)
+    setPrefsError('')
+    setPrefsFeedback('')
+    try {
+      const res = await updateMyPreferences({ notification_preferences: { [key]: nextPrefs[key] } })
+      if (res?.data?.user) setUser(res.data.user)
+      setPrefsFeedback('Preferencia de notificaciones actualizada.')
+    } catch (err) {
+      setNotifPrefs(prevPrefs)
+      setPrefsError(err?.message || 'No se pudo actualizar la preferencia')
+    } finally {
+      setSavingPrefs(false)
+    }
+  }
+
+  async function handleUnmute(targetId) {
+    setMutedError('')
+    try {
+      await unmuteUser(targetId)
+      setMutedUsers((prev) => prev.filter((u) => String(u._id) !== String(targetId)))
+      if (typeof refreshUser === 'function') refreshUser({ retryOnFailure: false, force: true })
+    } catch (err) {
+      setMutedError(err?.message || 'No se pudo quitar el silencio al usuario')
+    }
+  }
+
+  async function handleLogoutAllSessions() {
+    setLoggingOutAll(true)
+    setLogoutAllError('')
+    try {
+      await logoutAllSessions()
+      logout()
+      navigate('/login', { replace: true })
+    } catch (err) {
+      setLogoutAllError(err?.message || 'No se pudieron cerrar todas las sesiones')
+    } finally {
+      setLoggingOutAll(false)
+    }
+  }
 
   async function handleUnblock(targetId) {
     setBlockedError('')
@@ -236,6 +358,143 @@ export default function SettingsScreen() {
       <div className='settings-card'>
         <div className='settings-card__header'>
           <h2 className='settings-card__title'>
+            <MessageSquareLock size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+            Privacidad de mensajes directos
+          </h2>
+          <p className='settings-card__desc'>
+            Elegí quién puede iniciar nuevas conversaciones directas contigo. Los bloqueos siempre tienen prioridad.
+          </p>
+        </div>
+
+        <div className='theme-options' role='radiogroup' aria-label='Quién puede enviarte mensajes directos'>
+          {DM_PRIVACY_OPTIONS.map((option) => {
+            const isSelected = dmPrivacy === option.id
+            return (
+              <button
+                key={option.id}
+                type='button'
+                role='radio'
+                aria-checked={isSelected}
+                disabled={savingPrefs}
+                className={`theme-option${isSelected ? ' theme-option--selected' : ''}`}
+                onClick={() => handleDmPrivacyChange(option.id)}
+              >
+                <div className='theme-option__body'>
+                  <span className='theme-option__label'>{option.label}</span>
+                  <span className='theme-option__desc'>{option.description}</span>
+                </div>
+                <span className={`theme-option__check${isSelected ? ' theme-option__check--active' : ''}`} aria-hidden='true'>
+                  {isSelected && <Check size={14} strokeWidth={3} />}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        <div className='settings-divider' />
+
+        <div className='settings-card__header'>
+          <h2 className='settings-card__title'>
+            <Bell size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+            Preferencias de notificaciones (dentro de LOOP)
+          </h2>
+          <p className='settings-card__desc'>
+            Controlá qué alertas querés recibir en tu bandeja de notificaciones de la plataforma.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          {NOTIFICATION_CATEGORIES.map((cat) => {
+            const enabled = Boolean(notifPrefs[cat.key])
+            return (
+              <button
+                key={cat.key}
+                type='button'
+                role='switch'
+                aria-checked={enabled}
+                disabled={savingPrefs}
+                className={`theme-option${enabled ? ' theme-option--selected' : ''}`}
+                onClick={() => handleToggleNotifPref(cat.key)}
+              >
+                <div className='theme-option__body'>
+                  <span className='theme-option__label'>{cat.label}</span>
+                  <span className='theme-option__desc'>{cat.description}</span>
+                </div>
+                <span className={`theme-option__check${enabled ? ' theme-option__check--active' : ''}`} aria-hidden='true'>
+                  {enabled && <Check size={14} strokeWidth={3} />}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        {prefsFeedback && <p className='settings-card__desc' style={{ color: 'var(--primary-soft)', marginTop: '0.6rem' }}>{prefsFeedback}</p>}
+        {prefsError && <p className='settings-card__desc' style={{ color: 'var(--error, #f87171)', marginTop: '0.6rem' }}>{prefsError}</p>}
+      </div>
+
+      <div className='settings-card'>
+        <div className='settings-card__header'>
+          <h2 className='settings-card__title'>
+            <VolumeX size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+            Usuarios silenciados
+          </h2>
+          <p className='settings-card__desc'>
+            Silenciar oculta publicaciones o notificaciones sin notificar a la otra persona ni bloquear su perfil.
+          </p>
+        </div>
+
+        {mutedError && <p className='settings-card__desc' style={{ color: 'var(--error, #f87171)' }}>{mutedError}</p>}
+
+        {loadingMuted ? (
+          <p className='settings-card__desc'>Cargando usuarios silenciados...</p>
+        ) : mutedUsers.length === 0 ? (
+          <p className='settings-card__desc'>No tenés usuarios silenciados.</p>
+        ) : (
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            {mutedUsers.map((u) => (
+              <li
+                key={u._id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.75rem',
+                  padding: '0.6rem 0.75rem',
+                  borderRadius: 10,
+                  border: '1px solid var(--border-color, var(--border))'
+                }}
+              >
+                <div>
+                  <Link to={`/users/${u._id}`} style={{ color: 'var(--text)', textDecoration: 'none', fontWeight: 600 }}>
+                    {u.nombre}
+                  </Link>{' '}
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                    @{u.username || 'usuario'}
+                  </span>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    {[
+                      u.mute_posts ? 'Publicaciones silenciadas' : null,
+                      u.mute_notifications ? 'Notificaciones silenciadas' : null
+                    ].filter(Boolean).join(' · ')}
+                  </div>
+                </div>
+                <button
+                  type='button'
+                  className='theme-option'
+                  style={{ width: 'auto', padding: '0.35rem 0.75rem' }}
+                  onClick={() => handleUnmute(u._id)}
+                >
+                  Quitar silencio
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className='settings-card'>
+        <div className='settings-card__header'>
+          <h2 className='settings-card__title'>
             <ShieldBan size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
             Usuarios bloqueados
           </h2>
@@ -281,6 +540,50 @@ export default function SettingsScreen() {
               </li>
             ))}
           </ul>
+        )}
+      </div>
+
+      <div className='settings-card'>
+        <div className='settings-card__header'>
+          <h2 className='settings-card__title'>
+            <LogOut size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+            Seguridad · Cerrar todas las sesiones
+          </h2>
+          <p className='settings-card__desc'>
+            Invalidá los tokens de acceso activos en todos los navegadores y dispositivos. Tendrás que volver a iniciar sesión.
+          </p>
+        </div>
+
+        {!confirmLogoutAll ? (
+          <button
+            type='button'
+            className='theme-option'
+            style={{ width: 'auto' }}
+            onClick={() => { setConfirmLogoutAll(true); setLogoutAllError('') }}
+          >
+            Cerrar sesión en todos los dispositivos
+          </button>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <p className='settings-card__desc'>
+              <strong>¿Confirmás cerrar todas las sesiones activas?</strong> Se revocarán todos tus tokens vigentes y se cerrará también tu sesión actual.
+            </p>
+            {logoutAllError && <p style={{ margin: 0, color: 'var(--error)', fontSize: '0.85rem' }}>{logoutAllError}</p>}
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <button type='button' className='theme-option' style={{ width: 'auto' }} disabled={loggingOutAll} onClick={() => setConfirmLogoutAll(false)}>
+                Cancelar
+              </button>
+              <button
+                type='button'
+                disabled={loggingOutAll}
+                className='theme-option'
+                style={{ width: 'auto', borderColor: 'var(--error-border)', color: 'var(--error)', fontWeight: 600 }}
+                onClick={handleLogoutAllSessions}
+              >
+                {loggingOutAll ? 'Cerrando sesiones...' : 'Confirmar cierre global'}
+              </button>
+            </div>
+          </div>
         )}
       </div>
 

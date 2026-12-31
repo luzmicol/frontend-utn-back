@@ -1,7 +1,12 @@
 import { apiRequest } from './apiClient'
 
-export async function getCommunities() {
-  return await apiRequest('/api/communities', {
+export async function getCommunities({ q = '', page, limit } = {}) {
+  const params = new URLSearchParams()
+  if (typeof q === 'string' && q.trim()) params.set('q', q.trim())
+  if (page !== undefined && page !== null) params.set('page', String(page))
+  if (limit !== undefined && limit !== null) params.set('limit', String(limit))
+  const qs = params.toString()
+  return await apiRequest(qs ? `/api/communities?${qs}` : '/api/communities', {
     method: 'GET'
   })
 }

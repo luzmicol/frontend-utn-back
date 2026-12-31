@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
 import { useSocket } from './SocketContext'
 import { getUnreadMessagesCount } from '../services/conversationService'
@@ -89,14 +89,17 @@ export function UnreadMessagesProvider({ children }) {
 
   const effectiveUnreadCount = user ? unreadMessagesCount : 0
 
+  const contextValue = useMemo(
+    () => ({
+      unreadMessagesCount: effectiveUnreadCount,
+      setUnreadMessagesCount,
+      refreshUnreadMessagesCount
+    }),
+    [effectiveUnreadCount, refreshUnreadMessagesCount]
+  )
+
   return (
-    <UnreadMessagesContext.Provider
-      value={{
-        unreadMessagesCount: effectiveUnreadCount,
-        setUnreadMessagesCount,
-        refreshUnreadMessagesCount
-      }}
-    >
+    <UnreadMessagesContext.Provider value={contextValue}>
       {children}
     </UnreadMessagesContext.Provider>
   )

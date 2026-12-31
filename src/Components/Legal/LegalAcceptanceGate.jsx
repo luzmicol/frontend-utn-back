@@ -84,7 +84,7 @@ export default function LegalAcceptanceGate() {
           maxWidth: '480px',
           width: '100%',
           background: 'var(--surface, #121214)',
-          border: '1px solid rgba(139, 92, 246, 0.4)',
+          border: '1px solid var(--crystal-border-accent, rgba(var(--accent-rgb), 0.4))',
           borderRadius: '16px',
           padding: '1.5rem',
           display: 'flex',

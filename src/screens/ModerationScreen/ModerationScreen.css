@@ -71,10 +71,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 30% 20%, rgba(167, 139, 250, 0.38), rgba(124, 58, 237, 0.14));
-  border: 1px solid rgba(167, 139, 250, 0.45);
-  color: #c4b5fd;
-  box-shadow: 0 0 24px rgba(139, 92, 246, 0.3);
+  background: radial-gradient(circle at 30% 20%, rgba(var(--accent-soft-rgb), 0.34), rgba(var(--accent-deep-rgb), 0.14));
+  border: 1px solid var(--crystal-border-accent, rgba(var(--accent-soft-rgb), 0.42));
+  color: var(--primary-soft);
+  box-shadow: 0 0 24px rgba(var(--accent-rgb), 0.28);
 }
 
 .ts-hero__title {
@@ -98,7 +98,7 @@
   padding: 0.32rem 0.8rem;
   border-radius: var(--radius-pill);
   background: var(--primary-halo);
-  border: 1px solid rgba(139, 92, 246, 0.35);
+  border: 1px solid var(--crystal-border-accent, rgba(var(--accent-rgb), 0.35));
   color: var(--primary-soft);
   font-size: 0.78rem;
   font-weight: 600;
@@ -152,14 +152,14 @@
 }
 
 .ts-nav__btn:hover {
-  background: rgba(139, 92, 246, 0.1);
+  background: rgba(var(--accent-rgb), 0.1);
   color: var(--text);
 }
 
 .ts-nav__btn--active {
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.28), rgba(124, 58, 237, 0.12));
-  color: #ffffff;
-  border-color: rgba(139, 92, 246, 0.45);
+  background: var(--crystal-active-bg, rgba(var(--accent-rgb), 0.2));
+  color: var(--text);
+  border-color: var(--crystal-active-border, rgba(var(--accent-rgb), 0.42));
   font-weight: 600;
 }
 
@@ -200,7 +200,7 @@
 }
 
 .ts-kpi:hover {
-  border-color: rgba(139, 92, 246, 0.55);
+  border-color: rgba(var(--accent-rgb), 0.55);
   transform: translateY(-1px);
 }
 
@@ -328,8 +328,8 @@
   right: 12px;
   padding: 0.32rem 0.65rem;
   border-radius: 8px;
-  background: rgba(16, 16, 24, 0.92);
-  border: 1px solid rgba(139, 92, 246, 0.45);
+  background: var(--crystal-surface-strong, var(--surface));
+  border: 1px solid var(--crystal-border-accent, rgba(var(--accent-rgb), 0.45));
   font-size: 0.78rem;
   color: var(--text);
 }
@@ -409,7 +409,7 @@
 }
 
 .ts-table tbody tr:hover {
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(var(--accent-rgb), 0.08);
 }
 
 /* Acciones rapidas */
@@ -438,7 +438,7 @@
 
 .ts-quick-btn:hover {
   border-color: var(--primary);
-  background: rgba(139, 92, 246, 0.12);
+  background: rgba(var(--accent-rgb), 0.12);
 }
 
 .ts-quick-btn__left {
@@ -575,8 +575,8 @@
 .ts-detail-box {
   padding: 1rem 1.15rem;
   border-radius: var(--radius-input);
-  border: 1px solid rgba(139, 92, 246, 0.4);
-  background: rgba(139, 92, 246, 0.07);
+  border: 1px solid var(--crystal-border-accent, rgba(var(--accent-rgb), 0.4));
+  background: rgba(var(--accent-rgb), 0.07);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;

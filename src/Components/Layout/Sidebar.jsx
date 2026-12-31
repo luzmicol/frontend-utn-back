@@ -8,11 +8,20 @@ import { NAV_ITEMS } from './navItems'
 import AmbientCrystalBackdrop from './AmbientCrystalBackdrop'
 import './Sidebar.css'
 
+const STAFF_ROLES = new Set([
+  'community_moderator',
+  'analyst',
+  'junior_moderator',
+  'moderator',
+  'admin',
+  'superadmin'
+])
+
 export default function Sidebar({ onLogoutRequest, onBrandClick }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { user } = useAuth()
-  const isStaff = user?.rol === 'moderator' || user?.rol === 'admin'
+  const isStaff = STAFF_ROLES.has(user?.rol)
   const { unreadCount } = useNotifications()
   const { unreadMessagesCount } = useUnreadMessages()
   const { resolvedTheme } = useTheme()

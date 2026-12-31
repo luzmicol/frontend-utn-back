@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Send, Trash2 } from 'lucide-react'
+import { Flag, Send, Trash2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { getPostComments, createComment, deleteComment } from '../../services/postService'
 import Alert from '../Alert/Alert'
 import Avatar from '../UI/Avatar'
 import MentionTextarea from '../UI/MentionTextarea'
 import EmojiPicker from '../UI/EmojiPicker'
+import ReportModal from '../Moderation/ReportModal'
 import { insertEmojiAtCursor } from '../../utils/emojiUtils'
 import RichTextWithMentions from '../UI/RichTextWithMentions'
 import './CommentSection.css'
@@ -37,6 +38,7 @@ export default function CommentSection({ postId, onCountChange }) {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
+  const [reportingCommentId, setReportingCommentId] = useState(null)
 
   useEffect(() => {
     onCountChangeRef.current = onCountChange
@@ -173,7 +175,7 @@ export default function CommentSection({ postId, onCountChange }) {
                     </time>
                   </div>
 
-                  {isOwner && (
+                  {isOwner ? (
                     <button
                       type='button'
                       className='comment-item__delete'
@@ -182,6 +184,16 @@ export default function CommentSection({ postId, onCountChange }) {
                       aria-label='Eliminar comentario'
                     >
                       <Trash2 size={14} />
+                    </button>
+                  ) : user?._id && (
+                    <button
+                      type='button'
+                      className='comment-item__delete'
+                      onClick={() => setReportingCommentId(comment._id)}
+                      aria-label='Reportar comentario'
+                      title='Reportar comentario'
+                    >
+                      <Flag size={13} />
                     </button>
                   )}
                 </div>
@@ -240,6 +252,13 @@ export default function CommentSection({ postId, onCountChange }) {
           </button>
         </div>
       </form>
+      {reportingCommentId && (
+        <ReportModal
+          tipoRecurso='comment'
+          recursoId={reportingCommentId}
+          onClose={() => setReportingCommentId(null)}
+        />
+      )}
     </div>
   )
 }

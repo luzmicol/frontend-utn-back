@@ -27,6 +27,17 @@ export async function getPostById(post_id) {
   })
 }
 
+export async function searchPosts({ q = '', page = 1, limit = 15 } = {}) {
+  const params = new URLSearchParams()
+  if (typeof q === 'string' && q.trim()) params.set('q', q.trim())
+  params.set('page', String(page))
+  params.set('limit', String(limit))
+
+  return await apiRequest(`/api/posts/search?${params.toString()}`, {
+    method: 'GET'
+  })
+}
+
 export async function uploadPostImage(imageFile) {
   const formData = new FormData()
   formData.append('imagen', imageFile)

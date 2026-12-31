@@ -211,3 +211,20 @@ export async function clearActiveConversation({ conversation_id = null, keepaliv
     keepalive
   })
 }
+
+export async function toggleMuteConversation(conversation_id, muted) {
+  const response = await apiRequest(`/api/conversations/${conversation_id}/mute`, {
+    method: 'PATCH',
+    body: typeof muted === 'boolean' ? { muted } : {}
+  })
+  invalidateCache('messages:')
+  return response
+}
+
+export async function deleteConversation(conversation_id) {
+  const response = await apiRequest(`/api/conversations/${conversation_id}`, {
+    method: 'DELETE'
+  })
+  invalidateCache('messages:')
+  return response
+}

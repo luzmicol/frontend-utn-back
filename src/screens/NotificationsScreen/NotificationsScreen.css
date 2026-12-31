@@ -30,7 +30,7 @@
 
 .notifications-header__read-all:hover:not(:disabled) {
   background: var(--glass-bg-hover, var(--surface-elevated));
-  border-color: rgba(167, 139, 250, 0.4);
+  border-color: var(--crystal-border-accent, rgba(var(--accent-soft-rgb), 0.4));
 }
 
 .notifications-header__read-all:disabled {
@@ -95,11 +95,11 @@
 }
 
 .notification-item--unread {
-  background-color: rgba(139, 92, 246, 0.09);
+  background-color: rgba(var(--accent-rgb), 0.09);
 }
 
 .notification-item--unread:hover {
-  background-color: rgba(139, 92, 246, 0.14);
+  background-color: rgba(var(--accent-rgb), 0.14);
 }
 
 :root[data-theme='light'] .notification-item:hover {
@@ -177,7 +177,7 @@
   height: 8px;
   border-radius: 50%;
   background-color: var(--primary);
-  box-shadow: 0 0 8px rgba(139, 92, 246, 0.65);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.65);
 }
 
 .notification-item__delete {
@@ -216,7 +216,7 @@
 
 .notifications-load-more:hover:not(:disabled) {
   background: var(--glass-bg-hover, var(--surface-elevated));
-  border-color: rgba(167, 139, 250, 0.4);
+  border-color: var(--crystal-border-accent, rgba(var(--accent-soft-rgb), 0.4));
 }
 
 .notifications-header__actions {

@@ -234,7 +234,7 @@ export default function AppLayout() {
             type='button'
             className='mobile-header__create'
             onClick={handleCreatePostClick}
-            aria-label='Crear publicacion'
+            aria-label='Crear publicación'
           >
             <PenSquare size={17} strokeWidth={2} />
           </button>
@@ -243,7 +243,7 @@ export default function AppLayout() {
             type='button'
             className={`mobile-header__menu${mobileMenuOpen ? ' mobile-header__menu--open' : ''}`}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label={mobileMenuOpen ? 'Cerrar menu' : 'Abrir menu'}
+            aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={mobileMenuOpen}
             aria-controls='mobile-options-menu'
           >
@@ -274,7 +274,7 @@ export default function AppLayout() {
               }
             >
               <Settings size={18} strokeWidth={2} />
-              <span>Configuracion</span>
+              <span>Configuración</span>
             </NavLink>
             <button
               type='button'
@@ -286,7 +286,7 @@ export default function AppLayout() {
               }}
             >
               <LogOut size={18} strokeWidth={2} />
-              <span>Cerrar sesion</span>
+              <span>Cerrar sesión</span>
             </button>
           </div>
         </>

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 
 /* 
@@ -15,23 +15,36 @@ function useRequest (){
     pantallas que ya lo usan no se vean afectadas.
     */
     const [errorCode, setErrorCode] = useState(null)
+    const mountedRef = useRef(true)
+    const requestSeqRef = useRef(0)
 
+    useEffect(() => {
+        mountedRef.current = true
+        return () => {
+            mountedRef.current = false
+        }
+    }, [])
 
     const sendRequest = useCallback(async (requestFn) => {
+        const currentSeq = ++requestSeqRef.current
         try{
             setLoading(true)
             const response = await requestFn()
+            if (!mountedRef.current || currentSeq !== requestSeqRef.current) return
             setResponse(response)
             setError(null)
             setErrorCode(null)
         }
         catch(error){
+            if (!mountedRef.current || currentSeq !== requestSeqRef.current) return
             setResponse(null)
-            setError(error.message)
-            setErrorCode(error.code ?? null)
+            setError(error?.message || 'Ocurrio un error inesperado')
+            setErrorCode(error?.code ?? null)
         }
         finally{
-            setLoading(false)
+            if (mountedRef.current && currentSeq === requestSeqRef.current) {
+                setLoading(false)
+            }
         }
     }, [])
 

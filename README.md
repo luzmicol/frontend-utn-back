@@ -1,69 +1,69 @@
 # LOOP — Frontend Web
 
-Aplicación web de **LOOP**, plataforma social Full Stack desarrollada con React y Vite como Trabajo Integrador Final de la Diplomatura Full Stack UTN.
+Aplicación web de **LOOP**, una red social Full Stack construida con **React 19**, **Vite 8**, **React Router 7** y sistema de diseño **Crystal UI / Liquid Glass**, desarrollada como proyecto de portfolio profesional.
+
+> **Alcance del proyecto:** Interfaz completa y responsive (320 px a 2000 px) pensada para demostrar calidad de producto, accesibilidad, seguridad en cliente y experiencia social de punta a punta en una beta de portfolio.
 
 ---
 
-## 1. Funcionalidades implementadas
+## 1. Funcionalidades principales
 
-- **Autenticación y sesión:** registro, verificación de correo electrónico, reenvío de verificación, inicio de sesión con persistencia JWT, recuperación/restablecimiento de contraseña y manejo de errores temporales de red.
-- **Feed (`/`):** publicaciones de cuentas seguidas, comunidades a las que pertenecés y publicaciones propias; creación con texto e imagen (optimizada en el navegador hasta 15 MB originales), menciones `@username` con autocompletado, emojis, «Ver más» en textos extensos, paginación y actualización automática al volver a la pestaña.
-- **Visor global de publicaciones:** modal accesible desde cualquier publicación (Feed, Explorar, Perfiles y Comunidades), con zoom interactivo (doble clic/toque, pellizco, arrastre y controles), navegación anterior/siguiente, eliminación de publicaciones propias y sincronización en vivo de likes, comentarios, reposts y guardados.
-- **Explorar (`/explore`):** cuatro pestañas (*Para vos*, *Tendencias*, *Personas*, *Comunidades*), búsqueda de personas en backend con paginación, seguimiento, unión/abandono de comunidades con cantidad de integrantes y navegación por swipe horizontal en móvil.
-- **Comunidades (`/communities` y `/communities/:community_id`):** listado, creación, unión/abandono, edición de datos e imagen (`owner`), publicaciones fijadas (`owner`), listado de miembros y eliminación con confirmación.
-- **Perfiles (`/profile` y `/users/:user_id`):** perfil propio y de otros usuarios, edición de nombre, biografía, `@username` (con cooldown de 7 días) y avatar, seguidores/seguidos, publicaciones, reposts y guardados.
-- **Mensajes (`/messages`):** conversaciones 1-a-1 y grupales, solicitudes de conversación, menú contextual estilo WhatsApp/WhatsApp Web (responder con cita y salto al mensaje, reenviar multi-destino, copiar y eliminar), compartir publicaciones, gestión de roles en grupos, eventos de sistema y estados de entrega/lectura.
-- **Notificaciones (`/notifications`):** contador en vivo, marcado automático y manual como leídas, eliminación individual/total y navegación directa al contenido exacto (`/posts/:post_id`, perfiles y conversaciones).
-- **Configuración (`/settings`):** tema **Automático**, **Claro** y **Oscuro** persistido en `localStorage` con script anti-flash en `index.html`.
-
----
-
-## 2. Tecnologías utilizadas
-
-- **UI:** React `^19.3.1` (`react`, `react-dom`)
-- **Bundler y dev server:** Vite `^8.3.5` (`@vitejs/plugin-react`)
-- **Enrutamiento SPA:** React Router DOM `^7.18.5`
-- **Íconos:** Lucide React `^1.77.0`
-- **Calidad de código:** ESLint `^10.13.0` (`eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`)
-- **Estilos:** CSS modular por componente/pantalla con variables de tema en `src/styles/tokens.css` y diseño responsive (móvil, tablet y escritorio).
+- **Autenticación y seguridad de cuenta:** registro con validación de edad mínima (`>= 16`), verificación de email, inicio/cierre de sesión con JWT, recuperación de contraseña, cierre de todas las sesiones activas y puerta de aceptación legal versionada.
+- **Feed (`/`):** publicaciones de cuentas y comunidades seguidas, compositor con texto, emojis, menciones `@username`, carrusel de hasta 5 imágenes/GIFs o editor/reproductor de video horizontal con pausa automática al salir de pantalla y coordinación de reproductor único; etiqueta «Editado» en publicaciones modificadas.
+- **Visor global (`PostViewerModal`):** zoom interactivo en imágenes, navegación por teclado (`Escape`, flechas) y sincronización de likes, comentarios, reposts y guardados.
+- **Explorar (`/explore`):** 5 pestañas (*Para vos*, *Tendencias*, *Publicaciones*, *Personas* y *Comunidades*) con búsqueda real en backend y paginación.
+- **Comunidades (`/communities` y `/communities/:community_id`):** creación, búsqueda, membresía, edición, publicación fijada y gestión de miembros.
+- **Perfiles (`/profile` y `/users/:user_id`):** perfil propio y de terceros, edición de bio/avatar/`@username`, seguidores/seguidos, reposts, guardados, bloqueo/desbloqueo y silencio diferenciado (publicaciones / notificaciones).
+- **Mensajes (`/messages`):** chats 1-a-1 y grupales, solicitudes de mensaje, menú contextual estilo WhatsApp/Instagram (ver perfil, silenciar notificaciones de conversación, reportar, bloquear, eliminar conversación individual), respuestas con cita, reenvío, compartir publicaciones y sincronización Socket.IO con fallback de polling.
+- **Notificaciones (`/notifications`):** contador en vivo, marcado individual/masivo, borrado y navegación directa al contenido.
+- **Configuración (`/settings`):**
+  - Apariencia: modos **Claro**, **Oscuro** y **Automático** + **6 acentos cromáticos Crystal UI** (*Violet*, *Amber*, *Ice*, *Ruby*, *Emerald*, *Silver*).
+  - Privacidad y seguridad: privacidad de mensajes directos (`Todos`, `Personas que sigo`, `Nadie`), gestión de usuarios bloqueados y silenciados, preferencias granulares de notificaciones in-app y cierre de todas las sesiones.
+- **Moderación (`/moderation`):** panel de Trust & Safety para roles staff (`moderator`, `admin`, `superadmin`) con KPIs, gráficos SVG adaptados al tema activo, gestión de denuncias, sanciones y apelaciones.
 
 ---
 
-## 3. Requisitos previos
+## 2. Sistema Crystal UI, Accesibilidad y Responsive
 
-- Node.js `>= 18`
-- Backend de LOOP ejecutándose en local (`http://localhost:8080`) o desplegado
+- **6 acentos cromáticos y 2 modos:** centralizados en [`src/styles/tokens.css`](./src/styles/tokens.css) y [`src/styles/themes.css`](./src/styles/themes.css) con script anti-flash en [`index.html`](./index.html).
+- **Accesibilidad:** foco visible global (`:focus-visible`), soporte de `Escape` y gestión/restauración de foco en modales, etiquetas ARIA, títulos dinámicos por ruta (`document.title`), indicador de estado sin conexión (offline banner) y soporte para `prefers-reduced-motion`.
+- **Responsive:** diseñado y validado desde `320 px` hasta `2000 px`, con navegación inferior flotante en móvil, sidebar en escritorio y sin desbordamiento horizontal.
+
+---
+
+## 3. Stack técnico
+
+- **UI:** React `^19.3.1`, React Router DOM `^7.18.5`, Lucide React `^1.77.0`
+- **Build & Dev:** Vite `^8.3.5`
+- **Tiempo real:** `socket.io-client` `^4.8.4`
+- **Calidad:** ESLint `^10.13.0` (`eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`)
 
 ---
 
 ## 4. Instalación y ejecución local
 
 ```bash
-# 1. Clonar el repositorio
-git clone https://github.com/luzmicol/frontend-utn-back.git
-cd frontend-utn-back
-
-# 2. Instalar dependencias
+# 1. Instalar dependencias
 npm install
 
-# 3. Configurar variables de entorno
+# 2. Configurar variables de entorno
 cp .env.example .env
-# Configurar VITE_APP_URL_BACKEND en .env
+# Definir VITE_APP_URL_BACKEND=http://localhost:8080
 
-# 4. Iniciar servidor de desarrollo
+# 3. Iniciar entorno de desarrollo
 npm run dev
 ```
 
 La aplicación queda disponible en `http://localhost:5173`.
 
-### Scripts disponibles (`package.json`)
+### Scripts disponibles
 
 | Comando | Descripción |
 | :--- | :--- |
 | `npm run dev` | Inicia Vite en modo desarrollo con HMR. |
 | `npm run build` | Genera el build de producción en `dist/`. |
-| `npm run lint` | Ejecuta ESLint sobre todo el proyecto. |
-| `npm run preview` | Previsualiza localmente el build generado. |
+| `npm run lint` | Ejecuta ESLint sobre todo el proyecto (0 errores, 0 warnings). |
+| `npm run preview` | Previsualiza localmente el build de producción. |
 
 ---
 
@@ -77,75 +77,30 @@ Referencia: [`.env.example`](./.env.example).
 
 ---
 
-## 6. Estructura del proyecto
+## 6. Arquitectura del proyecto
 
 ```text
 Frontend/
-├── public/                     # Íconos y wordmarks (modo claro y oscuro)
+├── public/                 # Íconos y logotipos oficiales
 ├── src/
-│   ├── Components/
-│   │   ├── Alert/              # Alertas de error y confirmación
-│   │   ├── AuthLayout/         # Layout compartido de login/registro/recuperación
-│   │   ├── Community/          # CommunityCard y CommunityForm
-│   │   ├── Feed/               # FeedSuggestionsSidebar (escritorio >= 1200px)
-│   │   ├── Form/               # Form, FormField y FormButton
-│   │   ├── Layout/             # AppLayout, Sidebar, navItems y LogoutConfirmModal
-│   │   ├── Messages/           # ConversationView, ForwardMessageModal, CreateGroupModal, GroupInfoModal
-│   │   ├── Post/               # PostComposer, PostCard, PostViewerModal, ZoomableImage, Like/Repost/Bookmark/CommentSection
-│   │   └── UI/                 # Avatar, EmojiPicker, MentionTextarea y RichTextWithMentions
-│   ├── Middleware/             # AuthMiddleware (protección de rutas privadas)
-│   ├── context/                # AuthContext, ThemeContext, NotificationContext, UnreadMessagesContext, PostViewerContext
-│   ├── hooks/                  # useForm y useRequest
-│   ├── screens/                # Pantallas de la aplicación
-│   ├── services/               # apiClient y servicios HTTP por módulo
-│   ├── styles/                 # tokens.css y estilos globales
-│   ├── utils/                  # memoryCache, imageOptimizer y emojiUtils
-│   ├── App.jsx                 # Definición de rutas públicas y privadas
-│   └── main.jsx                # Punto de entrada y providers globales
-├── .env.example
-├── index.html                  # Incluye script anti-flash de tema
-├── package.json
-└── vercel.json                 # Rewrite SPA para despliegue en Vercel
+│   ├── Components/         # Layout, Post (VideoPlayer/VideoEditor/PostCard/Composer), Messages, Moderation, Legal, UI
+│   ├── Middleware/         # AuthMiddleware (protección de rutas privadas)
+│   ├── context/            # AuthContext, ThemeContext, SocketContext, NotificationContext, UnreadMessagesContext, PostViewerContext
+│   ├── hooks/              # useForm y useRequest (race-safe)
+│   ├── screens/            # Feed, Explore, Communities, Messages, Notifications, Profile, Settings, Moderation, Auth, Legal
+│   ├── services/           # apiClient (timeouts, manejo de errores HTTP/JSON) y servicios por módulo
+│   ├── styles/             # tokens.css y themes.css (Crystal UI)
+│   ├── utils/              # memoryCache (LRU acotada + epoch por cuenta), imageOptimizer, videoTrimmer, emojiUtils
+│   ├── App.jsx             # Enrutamiento lazy, títulos dinámicos y banner offline
+│   └── main.jsx            # Entrypoint y providers globales
+├── index.html
+└── vite.config.js
 ```
 
 ---
 
-## 7. Integración con el Backend y manejo de sesión
+## 7. Resiliencia y rendimiento en cliente
 
-- **Cliente HTTP (`src/services/apiClient.js`):** adjunta `Authorization: Bearer <token>` desde `localStorage` (`auth_token`), maneja tanto JSON como `FormData` y normaliza errores del servidor (`message`, `status`, `code`).
-- **Sesión (`AuthContext` + `AuthMiddleware`):** al iniciar o recargar valida la sesión contra `GET /api/users/me` con reintento ante fallos temporales de red. Ante un `401` o al cerrar sesión, limpia el token y vacía la caché en memoria (`clearAllCache()`) para aislar completamente las cuentas.
-- **Caché en memoria (`src/utils/memoryCache.js`):** almacena respuestas recientes (TTL 30 s) con deduplicación de solicitudes en vuelo e invalidación selectiva tras mutaciones (publicar, seguir, unirse/abandonar comunidades, editar perfil).
-
----
-
-## 8. Rutas principales de navegación
-
-### Públicas
-- `/login`, `/register`, `/verify-email`, `/resend-email-verification`, `/forgot-password`, `/reset-password`
-
-### Protegidas (`AuthMiddleware` + `AppLayout`)
-- `/` — Feed principal
-- `/explore` — Explorar (*Para vos*, *Tendencias*, *Personas*, *Comunidades*)
-- `/communities` y `/communities/:community_id` — Comunidades y detalle
-- `/messages` — Mensajes directos y grupales
-- `/notifications` — Notificaciones
-- `/profile` y `/users/:user_id` — Perfil propio y de otros usuarios
-- `/posts/:post_id` — Detalle directo de una publicación
-- `/settings` — Configuración de apariencia
-- `*` — Página de ruta no encontrada (`NotFoundScreen`)
-
----
-
-## 9. Repositorios y despliegues
-
-- **Repositorio Frontend (GitHub):** `https://github.com/luzmicol/frontend-utn-back.git`
-- **Repositorio Backend (GitHub):** `https://github.com/luzmicol/backend-utn.git`
-- **Backend desplegado (Vercel):** `https://backend-utn-seven.vercel.app`
-- **Frontend desplegado (Vercel):** [https://frontend-utn-back-ruli.vercel.app/](https://frontend-utn-back-ruli.vercel.app/)
-
-
-## Novedades de la versión final
-
-- **Carrusel de hasta 5 imágenes por publicación:** carga individual con progreso (`POST /api/posts/upload-image`), compresión WebP en navegador con fallback automático a JPEG para Safari/iOS, navegación por flechas/puntos/swipe y sincronización con el visor ampliado (`PostViewerModal`).
-- **Identidad visual OLED Dark Mode + Glassmorphism:** fondo `#000000`, paneles translúcidos con `backdrop-filter`, bordes sutiles, acento violeta, preservación del tema claro y animación de inicio con trazado progresivo sobre el logo oficial (`/loop-primary-logo.png`).
-- **Accesibilidad y estabilidad:** atributos `id`, `name` y `autoComplete` en formularios, menú contextual `⋯` en publicaciones, navegación directa al perfil desde notificaciones, paginación progresiva en **Explorar → Para vos**, y prevención de errores `401` en login/logout.
+- **Cliente HTTP (`src/services/apiClient.js`):** timeouts con `AbortController` (`20 s` general / `60 s` subidas), parseo seguro de JSON, mensajes diferenciados para `401/403/404/409/413/429/5xx` y limpieza automática ante `401`.
+- **Caché aislada por cuenta (`src/utils/memoryCache.js`):** política LRU acotada (`150` entradas), deduplicación de requests en vuelo y control de época (`cacheEpoch`) que evita contaminación entre cuentas tras cerrar sesión.
+- **Multimedia:** `VideoPlayer` pausa automáticamente al salir del viewport (`IntersectionObserver`) y coordina pausa mutua entre reproductores activos.

@@ -52,12 +52,12 @@
   border-radius: 50%;
   background: var(--crystal-active-bg);
   border: 1px solid var(--crystal-active-border);
-  box-shadow: var(--crystal-highlight, none), 0 10px 26px rgba(124, 58, 237, 0.18);
+  box-shadow: var(--crystal-highlight, none), 0 10px 26px rgba(var(--accent-deep-rgb), 0.18);
   flex-shrink: 0;
 }
 
 :root[data-theme='light'] .profile-hero__avatar-wrap {
-  box-shadow: var(--crystal-highlight, none), 0 8px 20px rgba(122, 86, 228, 0.14);
+  box-shadow: var(--crystal-highlight, none), 0 8px 20px rgba(var(--accent-deep-rgb), 0.14);
 }
 
 .profile-hero__avatar-wrap .loop-avatar--lg {

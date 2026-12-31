@@ -13,8 +13,8 @@
 
 .explore-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
   padding: 5px;
   background: var(--crystal-surface, var(--glass-bg));
   backdrop-filter: var(--crystal-blur, blur(22px) saturate(150%));
@@ -22,6 +22,24 @@
   border: 1px solid var(--crystal-border, var(--border));
   border-radius: 16px;
   box-shadow: var(--crystal-highlight, none), var(--crystal-shadow-soft, none);
+}
+
+@media (max-width: 520px) {
+  .explore-tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .explore-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .explore-tab {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+  }
 }
 
 .explore-tab {
@@ -344,7 +362,7 @@
 }
 
 .explore-load-more:hover:not(:disabled) {
-  border-color: rgba(167, 139, 250, 0.4);
+  border-color: var(--crystal-border-accent, rgba(var(--accent-soft-rgb), 0.4));
   background: var(--glass-bg-hover, var(--surface-elevated));
 }
 

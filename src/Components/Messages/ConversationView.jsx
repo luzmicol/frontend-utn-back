@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Check, CheckCheck, ChevronDown, Copy, Forward, Info, Reply, Send, Trash2, Users, X } from 'lucide-react'
+import { ArrowLeft, Bell, BellOff, Check, CheckCheck, ChevronDown, Copy, Flag, Forward, Info, MoreVertical, Reply, Send, ShieldBan, Trash2, User, Users, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useSocket } from '../../context/SocketContext'
 import { useNotifications } from '../../context/NotificationContext'
@@ -10,18 +10,22 @@ import { getAuthToken } from '../../services/apiClient'
 import {
   acceptConversationRequest,
   clearActiveConversation,
+  deleteConversation,
   deleteConversationRequest,
   deleteMessage,
   getConversationMessages,
   markConversationAsRead,
   sendMessage,
-  setActiveConversation
+  setActiveConversation,
+  toggleMuteConversation
 } from '../../services/conversationService'
+import { blockUser } from '../../services/moderationService'
 import Avatar from '../UI/Avatar'
 import EmojiPicker from '../UI/EmojiPicker'
 import { insertEmojiAtCursor } from '../../utils/emojiUtils'
 import GroupInfoModal from './GroupInfoModal'
 import ForwardMessageModal from './ForwardMessageModal'
+import ReportModal from '../Moderation/ReportModal'
 import Alert from '../Alert/Alert'
 import './ConversationView.css'
 
@@ -182,11 +186,19 @@ export default function ConversationView({
   onRequestAccepted,
   onRequestDeleted,
   onGroupUpdated,
-  onGroupLeft
+  onGroupLeft,
+  onConversationDeleted,
+  onConversationMuted
 }) {
   const { user: currentUser } = useAuth()
   const { socket, isConnected, onlineUsers, checkPresence } = useSocket()
   const [typingUsers, setTypingUsers] = useState({})
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false)
+  const [isConvMuted, setIsConvMuted] = useState(Boolean(conversation?.is_muted))
+  const [confirmAction, setConfirmAction] = useState(null) // 'block' | 'delete' | null
+  const [actionBusy, setActionBusy] = useState(false)
+  const [reportTarget, setReportTarget] = useState(null) // { tipo, id } | null
+  const headerMenuRef = useRef(null)
   const typingTimeoutRef = useRef(null)
   const { setUnreadCount } = useNotifications()
   const { setUnreadMessagesCount } = useUnreadMessages()
@@ -604,7 +616,7 @@ export default function ConversationView({
       socket.off('typing:stop', handleTypingStop)
       setTypingUsers({})
     }
-  }, [conversation?._id, socket, isConnected, currentUser?._id])
+  }, [conversation?._id, socket, isConnected, currentUser?._id, checkPresence, otherUser?._id])
 
   // Polling periodico de mensajes recientes cuando la pestaña esta visible (pausa automatica si Socket.IO esta conectado)
   useEffect(() => {
@@ -708,6 +720,83 @@ export default function ConversationView({
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [conversation?._id, isConnected, currentUser?._id, setUnreadMessagesCount, setUnreadCount])
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      setIsConvMuted(Boolean(conversation?.is_muted))
+      setHeaderMenuOpen(false)
+      setConfirmAction(null)
+    })
+  }, [conversation?._id, conversation?.is_muted])
+
+  useEffect(() => {
+    if (!headerMenuOpen) return
+    function handleOutside(e) {
+      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target)) {
+        setHeaderMenuOpen(false)
+      }
+    }
+    function handleEsc(e) {
+      if (e.key === 'Escape') setHeaderMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [headerMenuOpen])
+
+  async function handleToggleConvMute() {
+    if (!conversation?._id || actionBusy) return
+    const nextMuted = !isConvMuted
+    setActionBusy(true)
+    setHeaderMenuOpen(false)
+    try {
+      await toggleMuteConversation(conversation._id, nextMuted)
+      setIsConvMuted(nextMuted)
+      if (onConversationMuted) onConversationMuted(conversation._id, nextMuted)
+      setCopyToast(nextMuted ? 'Notificaciones de la conversación silenciadas' : 'Notificaciones activadas')
+      setTimeout(() => setCopyToast(''), 2500)
+    } catch (err) {
+      setError(err?.message || 'No se pudo actualizar el silencio de la conversación')
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  async function handleConfirmBlockUser() {
+    if (!otherUser?._id || actionBusy) return
+    setActionBusy(true)
+    try {
+      await blockUser(otherUser._id)
+      invalidateCache('messages:')
+      setConfirmAction(null)
+      if (onConversationDeleted) onConversationDeleted(conversation._id)
+      else if (onRequestDeleted) onRequestDeleted(conversation._id)
+    } catch (err) {
+      setError(err?.message || 'No se pudo bloquear al usuario')
+      setConfirmAction(null)
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  async function handleConfirmDeleteConversation() {
+    if (!conversation?._id || actionBusy) return
+    setActionBusy(true)
+    try {
+      await deleteConversation(conversation._id)
+      setConfirmAction(null)
+      if (onConversationDeleted) onConversationDeleted(conversation._id)
+      else if (onRequestDeleted) onRequestDeleted(conversation._id)
+    } catch (err) {
+      setError(err?.message || 'No se pudo eliminar la conversación')
+      setConfirmAction(null)
+    } finally {
+      setActionBusy(false)
+    }
+  }
 
   // Presencia activa por sesion: registro inmediato al entrar, heartbeat periodico y limpieza al salir/ocultar
   useEffect(() => {
@@ -1072,6 +1161,96 @@ export default function ConversationView({
               ) : null}
             </div>
           </Link>
+        )}
+
+        {conversation?._id && (
+          <div className='chat-header-menu-wrap' ref={headerMenuRef} style={{ marginLeft: 'auto', position: 'relative' }}>
+            <button
+              type='button'
+              className='chat-view__group-info-btn'
+              onClick={() => setHeaderMenuOpen((prev) => !prev)}
+              aria-label='Opciones de la conversación'
+              aria-haspopup='menu'
+              aria-expanded={headerMenuOpen}
+              title='Opciones de la conversación'
+            >
+              <MoreVertical size={18} strokeWidth={2} />
+            </button>
+
+            {headerMenuOpen && (
+              <div
+                className='chat-context-menu'
+                role='menu'
+                aria-label='Opciones de conversación'
+                style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', left: 'auto', minWidth: 215, zIndex: 60 }}
+              >
+                {!isGroup && otherUser?._id && (
+                  <Link
+                    to={`/users/${otherUser._id}`}
+                    role='menuitem'
+                    className='chat-context-menu__item'
+                    style={{ textDecoration: 'none' }}
+                    onClick={() => setHeaderMenuOpen(false)}
+                  >
+                    <User size={15} />
+                    <span>Ver perfil</span>
+                  </Link>
+                )}
+
+                <button
+                  type='button'
+                  role='menuitem'
+                  className='chat-context-menu__item'
+                  onClick={handleToggleConvMute}
+                  disabled={actionBusy}
+                >
+                  {isConvMuted ? <Bell size={15} /> : <BellOff size={15} />}
+                  <span>{isConvMuted ? 'Activar notificaciones' : 'Silenciar notificaciones'}</span>
+                </button>
+
+                <button
+                  type='button'
+                  role='menuitem'
+                  className='chat-context-menu__item'
+                  onClick={() => {
+                    setHeaderMenuOpen(false)
+                    setReportTarget({ tipo: 'conversation', id: conversation._id })
+                  }}
+                >
+                  <Flag size={15} />
+                  <span>Reportar conversación</span>
+                </button>
+
+                {!isGroup && otherUser?._id && (
+                  <button
+                    type='button'
+                    role='menuitem'
+                    className='chat-context-menu__item chat-context-menu__item--danger'
+                    onClick={() => {
+                      setHeaderMenuOpen(false)
+                      setConfirmAction('block')
+                    }}
+                  >
+                    <ShieldBan size={15} />
+                    <span>Bloquear usuario</span>
+                  </button>
+                )}
+
+                <button
+                  type='button'
+                  role='menuitem'
+                  className='chat-context-menu__item chat-context-menu__item--danger'
+                  onClick={() => {
+                    setHeaderMenuOpen(false)
+                    setConfirmAction('delete')
+                  }}
+                >
+                  <Trash2 size={15} />
+                  <span>Eliminar conversación</span>
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </header>
 
@@ -1560,7 +1739,7 @@ export default function ConversationView({
                 <span>Copiar</span>
               </button>
             )}
-            {contextMenu.msg.fk_id_remitente?._id === currentUser?._id && (
+            {contextMenu.msg.fk_id_remitente?._id === currentUser?._id ? (
               <button
                 type='button'
                 role='menuitem'
@@ -1573,9 +1752,76 @@ export default function ConversationView({
                 <Trash2 size={15} />
                 <span>Eliminar</span>
               </button>
+            ) : (
+              <button
+                type='button'
+                role='menuitem'
+                className='chat-context-menu__item chat-context-menu__item--danger'
+                onClick={() => {
+                  setReportTarget({ tipo: 'message', id: contextMenu.msg._id })
+                  setContextMenu(null)
+                }}
+              >
+                <Flag size={15} />
+                <span>Reportar mensaje</span>
+              </button>
             )}
           </div>
         </>
+      )}
+
+      {confirmAction && (
+        <div
+          className='report-modal-backdrop'
+          role='dialog'
+          aria-modal='true'
+          aria-label={confirmAction === 'block' ? 'Confirmar bloqueo' : 'Confirmar eliminación'}
+          onClick={() => !actionBusy && setConfirmAction(null)}
+        >
+          <div className='report-modal-card' onClick={(e) => e.stopPropagation()}>
+            <h3>
+              {confirmAction === 'block'
+                ? `¿Bloquear a ${otherUser?.nombre || 'este usuario'}?`
+                : '¿Eliminar conversación?'}
+            </h3>
+            <p className='report-modal-muted'>
+              {confirmAction === 'block'
+                ? 'No podrán enviarse mensajes, verse en búsquedas ni interactuar en publicaciones. Se eliminará cualquier seguimiento mutuo. Podrás desbloquearlo desde Configuración.'
+                : 'Se eliminará esta conversación de tu bandeja de mensajes. La otra persona conservará su copia.'}
+            </p>
+            <div className='report-modal-actions'>
+              <button
+                type='button'
+                className='report-modal-btn'
+                disabled={actionBusy}
+                onClick={() => setConfirmAction(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type='button'
+                className='report-modal-btn report-modal-btn--primary'
+                style={{ background: 'var(--error, #ef4444)' }}
+                disabled={actionBusy}
+                onClick={confirmAction === 'block' ? handleConfirmBlockUser : handleConfirmDeleteConversation}
+              >
+                {actionBusy
+                  ? 'Procesando...'
+                  : confirmAction === 'block'
+                    ? 'Bloquear'
+                    : 'Eliminar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {reportTarget && (
+        <ReportModal
+          tipoRecurso={reportTarget.tipo}
+          recursoId={reportTarget.id}
+          onClose={() => setReportTarget(null)}
+        />
       )}
 
       {forwardingMsg && (

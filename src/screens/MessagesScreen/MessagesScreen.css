@@ -459,7 +459,7 @@
   border-radius: var(--radius-pill);
   background: var(--crystal-cta-bg, var(--primary));
   color: var(--on-primary, #ffffff);
-  box-shadow: 0 3px 10px rgba(124, 58, 237, 0.32);
+  box-shadow: 0 3px 10px rgba(var(--accent-deep-rgb), 0.32);
   font-size: 0.69rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -531,7 +531,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--crystal-highlight, none), 0 10px 26px rgba(124, 58, 237, 0.16);
+  box-shadow: var(--crystal-highlight, none), 0 10px 26px rgba(var(--accent-deep-rgb), 0.16);
   margin-bottom: 4px;
 }
 

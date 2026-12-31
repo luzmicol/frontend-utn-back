@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Flame, Search, Sparkles, UserCheck, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { followUser, getUsers, unfollowUser } from '../../services/userService'
 import { getForYouPosts, getTrendingPosts } from '../../services/exploreService'
+import { searchPosts } from '../../services/postService'
 import {
   getCommunities,
   getMyCommunities,
@@ -19,6 +20,7 @@ import './ExploreScreen.css'
 const TABS = [
   { id: 'for_you', label: 'Para vos' },
   { id: 'trending', label: 'Tendencias' },
+  { id: 'posts', label: 'Publicaciones' },
   { id: 'people', label: 'Personas' },
   { id: 'communities', label: 'Comunidades' }
 ]
@@ -88,13 +90,29 @@ export default function ExploreScreen() {
   const latestPeopleQueryRef = useRef('')
   const peopleRequestIdRef = useRef(0)
 
-  // Estado de "Comunidades"
+  // Estado de "Publicaciones" (busqueda real en backend)
+  const [searchedPosts, setSearchedPosts] = useState([])
+  const [postsSearchQuery, setPostsSearchQuery] = useState(() => initialQuery)
+  const [debouncedPostsQuery, setDebouncedPostsQuery] = useState(() => initialQuery)
+  const [postsSearchPage, setPostsSearchPage] = useState(1)
+  const [postsSearchHasMore, setPostsSearchHasMore] = useState(false)
+  const [postsSearchLoading, setPostsSearchLoading] = useState(false)
+  const [postsSearchLoadingMore, setPostsSearchLoadingMore] = useState(false)
+  const [postsSearchError, setPostsSearchError] = useState(null)
+  const postsSearchReqIdRef = useRef(0)
+
+  // Estado de "Comunidades" (busqueda real en backend)
   const [communities, setCommunities] = useState([])
   const [myCommunityIds, setMyCommunityIds] = useState(() => new Set())
   const [communitiesQuery, setCommunitiesQuery] = useState('')
+  const [debouncedCommunitiesQuery, setDebouncedCommunitiesQuery] = useState('')
+  const [communitiesPage, setCommunitiesPage] = useState(1)
+  const [communitiesHasMore, setCommunitiesHasMore] = useState(false)
   const [communitiesLoading, setCommunitiesLoading] = useState(false)
+  const [communitiesLoadingMore, setCommunitiesLoadingMore] = useState(false)
   const [communitiesError, setCommunitiesError] = useState(null)
-  const communitiesLoadedRef = useRef(false)
+  const communitiesLoadedQueryRef = useRef(null)
+  const communitiesReqIdRef = useRef(0)
 
   // Acciones en curso (seguir / unirse / abandonar)
   const [busyFollowIds, setBusyFollowIds] = useState(() => new Set())
@@ -103,6 +121,7 @@ export default function ExploreScreen() {
   const [retryTick, setRetryTick] = useState({
     for_you: 0,
     trending: 0,
+    posts: 0,
     people: 0,
     communities: 0
   })
@@ -112,7 +131,7 @@ export default function ExploreScreen() {
     if (tabId === 'for_you') forYouLoadedRef.current = false
     if (tabId === 'trending') trendingLoadedRef.current = false
     if (tabId === 'people') peopleLoadedQueryRef.current = null
-    if (tabId === 'communities') communitiesLoadedRef.current = false
+    if (tabId === 'communities') communitiesLoadedQueryRef.current = null
     setRetryTick((prev) => ({ ...prev, [tabId]: prev[tabId] + 1 }))
   }
 
@@ -188,6 +207,22 @@ export default function ExploreScreen() {
     return () => clearTimeout(timer)
   }, [peopleQuery])
 
+  // Debounce de busqueda en Publicaciones
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedPostsQuery(postsSearchQuery.trim())
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [postsSearchQuery])
+
+  // Debounce de busqueda en Comunidades
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCommunitiesQuery(communitiesQuery.trim())
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [communitiesQuery])
+
   // Carga inicial de "Para vos"
   useEffect(() => {
     if (activeTab !== 'for_you' || forYouLoadedRef.current) return
@@ -217,7 +252,7 @@ export default function ExploreScreen() {
         setCommunities(cachedAllComms)
         setMyCommunityIds(mySet)
       })
-      communitiesLoadedRef.current = true
+      communitiesLoadedQueryRef.current = ''
     }
 
     async function loadForYou() {
@@ -288,7 +323,7 @@ export default function ExploreScreen() {
         // Aprovechamos los datos de comunidades ya descargados
         setCommunities(allComms)
         setMyCommunityIds(mySet)
-        communitiesLoadedRef.current = true
+        communitiesLoadedQueryRef.current = ''
         forYouLoadedRef.current = true
       } catch (err) {
         if (isMounted && !hasAllCached) {
@@ -443,38 +478,58 @@ export default function ExploreScreen() {
     }
   }, [activeTab, debouncedPeopleQuery, currentUserId, retryTick.people])
 
-  // Carga de "Comunidades" si aun no se cargo
+  // Busqueda real de "Publicaciones" en backend
   useEffect(() => {
-    if (activeTab !== 'communities' || communitiesLoadedRef.current) return
+    if (activeTab !== 'posts') return
     let isMounted = true
-    const force = retryTick.communities > 0
-    const cachedAll = !force ? getCachedData('communities:all')?.data : null
-    const cachedMe = !force ? getCachedData('communities:me')?.data : null
-    const hasCached = Boolean(cachedAll && cachedMe)
+    const reqId = ++postsSearchReqIdRef.current
 
-    if (hasCached) {
-      Promise.resolve().then(() => {
-        if (!isMounted) return
-        setCommunities(cachedAll)
-        setMyCommunityIds(new Set(cachedMe.map((c) => String(c._id))))
-      })
+    async function runPostSearch() {
+      if (!debouncedPostsQuery) {
+        setSearchedPosts([])
+        setPostsSearchHasMore(false)
+        setPostsSearchError(null)
+        setPostsSearchLoading(false)
+        return
+      }
+      try {
+        setPostsSearchLoading(true)
+        setPostsSearchError(null)
+        const res = await searchPosts({ q: debouncedPostsQuery, page: 1, limit: 15 })
+        if (!isMounted || postsSearchReqIdRef.current !== reqId) return
+        setSearchedPosts(res.data?.posts ?? [])
+        setPostsSearchPage(1)
+        setPostsSearchHasMore(Boolean(res.data?.pagination?.has_more))
+      } catch (err) {
+        if (isMounted && postsSearchReqIdRef.current === reqId) {
+          setPostsSearchError(err?.message || 'No se pudieron buscar publicaciones.')
+        }
+      } finally {
+        if (isMounted && postsSearchReqIdRef.current === reqId) {
+          setPostsSearchLoading(false)
+        }
+      }
     }
+
+    runPostSearch()
+    return () => { isMounted = false }
+  }, [activeTab, debouncedPostsQuery, retryTick.posts])
+
+  // Carga y busqueda real de "Comunidades" en backend
+  useEffect(() => {
+    if (activeTab !== 'communities') return
+    const query = debouncedCommunitiesQuery
+    const force = retryTick.communities > 0
+    if (!force && communitiesLoadedQueryRef.current === query) return
+    let isMounted = true
+    const reqId = ++communitiesReqIdRef.current
 
     async function loadCommunities() {
       try {
-        if (!hasCached) {
-          setCommunitiesLoading(true)
-        }
+        setCommunitiesLoading(true)
         setCommunitiesError(null)
-        const [allComms, myComms] = await Promise.all([
-          fetchWithCache(
-            'communities:all',
-            async () => {
-              const res = await getCommunities()
-              return res.data?.communities ?? []
-            },
-            { force }
-          ),
+        const [commsRes, myComms] = await Promise.all([
+          getCommunities({ q: query, page: 1, limit: 20 }),
           fetchWithCache(
             'communities:me',
             async () => {
@@ -484,17 +539,21 @@ export default function ExploreScreen() {
             { force }
           )
         ])
-        if (!isMounted) return
+        if (!isMounted || communitiesReqIdRef.current !== reqId) return
 
-        setCommunities(allComms)
+        setCommunities(commsRes.data?.communities ?? [])
+        setCommunitiesPage(1)
+        setCommunitiesHasMore(Boolean(commsRes.data?.pagination?.has_more))
         setMyCommunityIds(new Set(myComms.map((c) => String(c._id))))
-        communitiesLoadedRef.current = true
+        communitiesLoadedQueryRef.current = query
       } catch (err) {
-        if (isMounted && !hasCached) {
+        if (isMounted && communitiesReqIdRef.current === reqId) {
           setCommunitiesError(err.message || 'No se pudieron cargar las comunidades.')
         }
       } finally {
-        if (isMounted) setCommunitiesLoading(false)
+        if (isMounted && communitiesReqIdRef.current === reqId) {
+          setCommunitiesLoading(false)
+        }
       }
     }
 
@@ -502,7 +561,39 @@ export default function ExploreScreen() {
     return () => {
       isMounted = false
     }
-  }, [activeTab, retryTick.communities])
+  }, [activeTab, debouncedCommunitiesQuery, retryTick.communities])
+
+  async function handleLoadMoreSearchedPosts() {
+    if (postsSearchLoadingMore || !postsSearchHasMore || !debouncedPostsQuery) return
+    const nextPage = postsSearchPage + 1
+    try {
+      setPostsSearchLoadingMore(true)
+      const res = await searchPosts({ q: debouncedPostsQuery, page: nextPage, limit: 15 })
+      setSearchedPosts((prev) => mergeUniqueById(prev, res.data?.posts ?? []))
+      setPostsSearchPage(nextPage)
+      setPostsSearchHasMore(Boolean(res.data?.pagination?.has_more))
+    } catch (err) {
+      setPostsSearchError(err?.message || 'No se pudieron cargar más resultados.')
+    } finally {
+      setPostsSearchLoadingMore(false)
+    }
+  }
+
+  async function handleLoadMoreCommunities() {
+    if (communitiesLoadingMore || !communitiesHasMore) return
+    const nextPage = communitiesPage + 1
+    try {
+      setCommunitiesLoadingMore(true)
+      const res = await getCommunities({ q: debouncedCommunitiesQuery, page: nextPage, limit: 20 })
+      setCommunities((prev) => mergeUniqueById(prev, res.data?.communities ?? []))
+      setCommunitiesPage(nextPage)
+      setCommunitiesHasMore(Boolean(res.data?.pagination?.has_more))
+    } catch (err) {
+      setCommunitiesError(err?.message || 'No se pudieron cargar más comunidades.')
+    } finally {
+      setCommunitiesLoadingMore(false)
+    }
+  }
 
   async function handleLoadMoreTrending() {
     if (trendingLoadingMore || !trendingHasMore) return
@@ -703,23 +794,15 @@ export default function ExploreScreen() {
       prev.map((item) => (item._id === updatedPost._id ? { ...item, ...updatedPost } : item))
     setForYouPosts(updater)
     setTrendingPosts(updater)
+    setSearchedPosts(updater)
   }, [])
 
   const handlePostDeleted = useCallback((deletedPostId) => {
     const filterer = (prev) => prev.filter((item) => item._id !== deletedPostId)
     setForYouPosts(filterer)
     setTrendingPosts(filterer)
+    setSearchedPosts(filterer)
   }, [])
-
-  const filteredCommunities = useMemo(() => {
-    const q = communitiesQuery.trim().toLowerCase()
-    if (!q) return communities
-    return communities.filter(
-      (c) =>
-        (c.nombre || '').toLowerCase().includes(q) ||
-        (c.descripcion || '').toLowerCase().includes(q)
-    )
-  }, [communities, communitiesQuery])
 
   function renderPersonCard(person) {
     const id = String(person._id)
@@ -1119,6 +1202,83 @@ export default function ExploreScreen() {
         </div>
       )}
 
+      {/* PESTAÑA: PUBLICACIONES (BUSQUEDA REAL EN BACKEND) */}
+      {activeTab === 'posts' && (
+        <div className='explore-panel' role='tabpanel'>
+          <div className='explore-search'>
+            <Search size={16} className='explore-search__icon' aria-hidden='true' />
+            <input
+              id='explore-posts-search'
+              name='explore_posts_search'
+              type='search'
+              className='explore-search__input'
+              placeholder='Buscar publicaciones por contenido...'
+              value={postsSearchQuery}
+              onChange={(e) => setPostsSearchQuery(e.target.value)}
+              aria-label='Buscar publicaciones'
+            />
+          </div>
+
+          {!debouncedPostsQuery && (
+            <div className='explore-empty'>
+              <p className='explore-empty__text'>
+                Escribí una palabra o frase para buscar publicaciones en LOOP.
+              </p>
+            </div>
+          )}
+
+          {debouncedPostsQuery && postsSearchLoading && (
+            <div className='loop-empty'>
+              <p className='loop-empty__text'>Buscando publicaciones...</p>
+            </div>
+          )}
+
+          {debouncedPostsQuery && !postsSearchLoading && postsSearchError && (
+            <div className='explore-error-box'>
+              <Alert variant='error'>{postsSearchError}</Alert>
+              <button
+                type='button'
+                className='explore-retry-btn'
+                onClick={() => handleRetryTab('posts')}
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+
+          {debouncedPostsQuery && !postsSearchLoading && !postsSearchError && searchedPosts.length === 0 && (
+            <div className='explore-empty'>
+              <p className='explore-empty__text'>
+                No se encontraron publicaciones para «{debouncedPostsQuery}».
+              </p>
+            </div>
+          )}
+
+          {debouncedPostsQuery && !postsSearchLoading && searchedPosts.length > 0 && (
+            <div className='explore-posts-list'>
+              {searchedPosts.map((post) => (
+                <PostCard
+                  key={post._id}
+                  post={post}
+                  onUpdated={handlePostUpdated}
+                  onDeleted={handlePostDeleted}
+                />
+              ))}
+              {postsSearchHasMore && (
+                <button
+                  type='button'
+                  className='explore-load-more'
+                  onClick={handleLoadMoreSearchedPosts}
+                  disabled={postsSearchLoadingMore}
+                >
+                  {postsSearchLoadingMore ? 'Cargando más...' : 'Cargar más publicaciones'}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* PESTAÑA: COMUNIDADES */}
       {activeTab === 'communities' && (
         <div className='explore-panel' role='tabpanel'>
@@ -1129,7 +1289,7 @@ export default function ExploreScreen() {
               name='explore_communities_search'
               type='search'
               className='explore-search__input'
-              placeholder='Buscar comunidades...'
+              placeholder='Buscar comunidades por nombre o descripción...'
               value={communitiesQuery}
               onChange={(e) => setCommunitiesQuery(e.target.value)}
               aria-label='Buscar comunidades'
@@ -1155,7 +1315,7 @@ export default function ExploreScreen() {
             </div>
           )}
 
-          {!communitiesLoading && !communitiesError && filteredCommunities.length === 0 && (
+          {!communitiesLoading && !communitiesError && communities.length === 0 && (
             <div className='explore-empty'>
               <p className='explore-empty__text'>
                 {communitiesQuery.trim()
@@ -1165,8 +1325,20 @@ export default function ExploreScreen() {
             </div>
           )}
 
-          {!communitiesLoading && filteredCommunities.length > 0 && (
-            <ul className='explore-list'>{filteredCommunities.map(renderCommunityCard)}</ul>
+          {!communitiesLoading && communities.length > 0 && (
+            <>
+              <ul className='explore-list'>{communities.map(renderCommunityCard)}</ul>
+              {communitiesHasMore && (
+                <button
+                  type='button'
+                  className='explore-load-more'
+                  onClick={handleLoadMoreCommunities}
+                  disabled={communitiesLoadingMore}
+                >
+                  {communitiesLoadingMore ? 'Cargando más...' : 'Cargar más comunidades'}
+                </button>
+              )}
+            </>
           )}
         </div>
       )}

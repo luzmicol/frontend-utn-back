@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
 import { useSocket } from './SocketContext'
 import { getUnreadCount } from '../services/notificationService'
@@ -92,15 +92,18 @@ export function NotificationProvider({ children }) {
 
   const effectiveUnreadCount = user ? unreadCount : 0
 
+  const contextValue = useMemo(
+    () => ({
+      unreadCount: effectiveUnreadCount,
+      setUnreadCount,
+      refreshUnreadCount,
+      decrementUnread
+    }),
+    [effectiveUnreadCount, refreshUnreadCount, decrementUnread]
+  )
+
   return (
-    <NotificationContext.Provider
-      value={{
-        unreadCount: effectiveUnreadCount,
-        setUnreadCount,
-        refreshUnreadCount,
-        decrementUnread
-      }}
-    >
+    <NotificationContext.Provider value={contextValue}>
       {children}
     </NotificationContext.Provider>
   )

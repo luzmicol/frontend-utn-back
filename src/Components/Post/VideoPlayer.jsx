@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Play, Pause, Volume2, VolumeX, Maximize, RotateCcw } from 'lucide-react'
 import './VideoPlayer.css'
+
+const VIDEO_PLAY_EVENT = 'loop:video-play'
 
 let cachedSupportsNativeHls = null
 function getSupportsNativeHls() {
@@ -70,6 +72,7 @@ function getVideoSources(media) {
 }
 
 export default function VideoPlayer({ media }) {
+  const playerId = useId()
   const videoRef = useRef(null)
   const containerRef = useRef(null)
   const hideControlsTimerRef = useRef(null)
@@ -98,6 +101,51 @@ export default function VideoPlayer({ media }) {
       if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current)
     }
   }, [])
+
+  // Pausar este reproductor si otro video en la pagina comienza a reproducirse o al desmontar
+  useEffect(() => {
+    if (!activated) return
+    const videoEl = videoRef.current
+    function handleOtherVideoPlay(event) {
+      if (event?.detail?.id && event.detail.id !== playerId) {
+        const el = videoRef.current
+        if (el && !el.paused) {
+          el.pause()
+        }
+      }
+    }
+    window.addEventListener(VIDEO_PLAY_EVENT, handleOtherVideoPlay)
+    return () => {
+      window.removeEventListener(VIDEO_PLAY_EVENT, handleOtherVideoPlay)
+      if (videoEl && !videoEl.paused) {
+        videoEl.pause()
+      }
+    }
+  }, [activated, playerId])
+
+  // Pausar automaticamente cuando el video sale del viewport
+  useEffect(() => {
+    if (!activated || typeof IntersectionObserver === 'undefined') return
+    const node = containerRef.current
+    if (!node) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) {
+            const el = videoRef.current
+            if (el && !el.paused) {
+              el.pause()
+            }
+          }
+        }
+      },
+      { threshold: 0.25 }
+    )
+
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [activated])
 
   if (!media?.url && !media?.playback_hls_url) return null
 
@@ -218,6 +266,7 @@ export default function VideoPlayer({ media }) {
             preload='metadata'
             onClick={togglePlay}
             onPlaying={() => {
+              window.dispatchEvent(new CustomEvent(VIDEO_PLAY_EVENT, { detail: { id: playerId } }))
               setPlaying(true)
               setLoading(false)
               scheduleHideControls()

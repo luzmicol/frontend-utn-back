@@ -54,7 +54,7 @@
 
 .legal-tab--active {
   background: var(--primary-halo);
-  border-color: rgba(139, 92, 246, 0.45);
+  border-color: var(--crystal-border-accent, rgba(var(--accent-rgb), 0.45));
   color: var(--primary-soft);
   font-weight: 600;
 }
@@ -101,7 +101,7 @@
   padding: 0.75rem 1rem;
   border-radius: var(--radius-alert);
   background: var(--primary-halo);
-  border: 1px solid rgba(139, 92, 246, 0.35);
+  border: 1px solid var(--crystal-border-accent, rgba(var(--accent-rgb), 0.35));
   color: var(--primary-soft);
   font-size: 0.84rem;
 }

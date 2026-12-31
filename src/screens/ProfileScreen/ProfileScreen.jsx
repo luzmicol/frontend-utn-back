@@ -8,12 +8,15 @@ import {
   FileText,
   Flag,
   MessageCircle,
+  MoreHorizontal,
   Pencil,
   Repeat2,
+  ShieldBan,
   Trash2,
   UserCheck,
   UserPlus,
   Users,
+  VolumeX,
   X
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -27,11 +30,14 @@ import {
   getMyBookmarks,
   getUserById,
   getUserReposts,
+  muteUser,
   unfollowUser,
+  unmuteUser,
   updateMyProfile,
   updateMyUsername,
   uploadMyAvatar
 } from '../../services/userService'
+import { blockUser, unblockUser } from '../../services/moderationService'
 import { createOrGetConversation } from '../../services/conversationService'
 import { getPosts } from '../../services/postService'
 import { prepareAvatarFile } from '../../utils/imageOptimizer'
@@ -110,7 +116,7 @@ function ProfilePostsSkeleton() {
 export default function ProfileScreen() {
   const { user_id } = useParams()
   const navigate = useNavigate()
-  const { user: currentUser, setUser } = useAuth()
+  const { user: currentUser, setUser, refreshUser } = useAuth()
 
   const isOwnRoute = !user_id
   const targetUserId = isOwnRoute ? currentUser?._id : user_id
@@ -136,6 +142,34 @@ export default function ProfileScreen() {
   const [isFollowing, setIsFollowing] = useState(false)
   const [followsMe, setFollowsMe] = useState(false)
   const [showReportModal, setShowReportModal] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const [showBlockConfirm, setShowBlockConfirm] = useState(false)
+  const [showMuteModal, setShowMuteModal] = useState(false)
+  const [mutePostsOpt, setMutePostsOpt] = useState(true)
+  const [muteNotifsOpt, setMuteNotifsOpt] = useState(true)
+  const [isMutedByMe, setIsMutedByMe] = useState(false)
+  const [socialActionBusy, setSocialActionBusy] = useState(false)
+  const [socialFeedback, setSocialFeedback] = useState('')
+
+  // Sincronizar estado de silencio del usuario objetivo desde AuthContext (persistido en MongoDB)
+  useEffect(() => {
+    if (isOwnRoute || !targetUserId) return
+    const mutedList = Array.isArray(currentUser?.muted_users) ? currentUser.muted_users : []
+    const entry = mutedList.find(
+      (item) => String(item?.usuario?._id || item?.usuario || '') === String(targetUserId)
+    )
+    Promise.resolve().then(() => {
+      if (entry) {
+        setIsMutedByMe(true)
+        setMutePostsOpt(entry.mute_posts !== false)
+        setMuteNotifsOpt(entry.mute_notifications !== false)
+      } else {
+        setIsMutedByMe(false)
+        setMutePostsOpt(true)
+        setMuteNotifsOpt(true)
+      }
+    })
+  }, [isOwnRoute, targetUserId, currentUser?.muted_users])
 
   const [activeTab, setActiveTab] = useState('posts')
   const [loadingProfile, setLoadingProfile] = useState(!isOwnRoute)
@@ -670,7 +704,9 @@ export default function ProfileScreen() {
       const res = await createOrGetConversation(targetUserId)
       const conv = res.data?.conversation
       if (conv?._id) {
-        navigate(`/messages?chat=${encodeURIComponent(conv._id)}`)
+        navigate(`/messages?chat=${encodeURIComponent(conv._id)}`, {
+          state: { openedConversation: conv }
+        })
       } else {
         navigate('/messages')
       }
@@ -838,48 +874,126 @@ export default function ProfileScreen() {
                     )
                   ) : (
                     <>
-                      <button
-                        type='button'
-                        className={`profile-follow-btn${isFollowing ? ' profile-follow-btn--following' : ''}${isFollowing && followsMe ? ' profile-follow-btn--mutual' : ''}`}
-                        onClick={handleToggleFollow}
-                        disabled={followBusy}
-                        title={isFollowing ? 'Dejar de seguir' : 'Seguir'}
-                      >
-                        {isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
-                        <span>
-                          {followBusy
-                            ? 'Actualizando...'
-                            : isFollowing
-                              ? (followsMe ? 'Amigos' : 'Siguiendo')
-                              : 'Seguir'}
-                        </span>
-                      </button>
-
-                      {currentUser?._id && (
+                      {profile?.is_blocked_by_me ? (
                         <button
                           type='button'
                           className='profile-action-btn profile-action-btn--glass'
-                          onClick={handleSendMessage}
-                          disabled={startingMessage}
-                          aria-label='Enviar mensaje'
-                          title='Enviar mensaje'
+                          disabled={socialActionBusy}
+                          onClick={async () => {
+                            setSocialActionBusy(true)
+                            setSocialFeedback('')
+                            try {
+                              await unblockUser(targetUserId)
+                              invalidateCache(`profile:user:${targetUserId}`)
+                              setProfile((prev) => (prev ? { ...prev, is_blocked_by_me: false } : prev))
+                              setSocialFeedback('Usuario desbloqueado.')
+                            } catch (err) {
+                              setFollowError(err?.message || 'No se pudo desbloquear al usuario')
+                            } finally {
+                              setSocialActionBusy(false)
+                            }
+                          }}
                         >
-                          <MessageCircle size={15} />
-                          <span>{startingMessage ? 'Abriendo...' : 'Mensaje'}</span>
+                          <ShieldBan size={15} />
+                          <span>{socialActionBusy ? 'Desbloqueando...' : 'Desbloquear'}</span>
                         </button>
-                      )}
+                      ) : (
+                        <>
+                          <button
+                            type='button'
+                            className={`profile-follow-btn${isFollowing ? ' profile-follow-btn--following' : ''}${isFollowing && followsMe ? ' profile-follow-btn--mutual' : ''}`}
+                            onClick={handleToggleFollow}
+                            disabled={followBusy}
+                            title={isFollowing ? 'Dejar de seguir' : 'Seguir'}
+                          >
+                            {isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
+                            <span>
+                              {followBusy
+                                ? 'Actualizando...'
+                                : isFollowing
+                                  ? (followsMe ? 'Amigos' : 'Siguiendo')
+                                  : 'Seguir'}
+                            </span>
+                          </button>
 
-                      {currentUser?._id && (
-                        <button
-                          type='button'
-                          className='profile-action-btn profile-action-btn--subtle'
-                          onClick={() => setShowReportModal(true)}
-                          aria-label='Reportar usuario'
-                          title='Reportar usuario'
-                        >
-                          <Flag size={15} />
-                          <span className='profile-action-btn__report-label'>Reportar</span>
-                        </button>
+                          {currentUser?._id && (
+                            <button
+                              type='button'
+                              className='profile-action-btn profile-action-btn--glass'
+                              onClick={handleSendMessage}
+                              disabled={startingMessage}
+                              aria-label='Enviar mensaje'
+                              title='Enviar mensaje'
+                            >
+                              <MessageCircle size={15} />
+                              <span>{startingMessage ? 'Abriendo...' : 'Mensaje'}</span>
+                            </button>
+                          )}
+
+                          {currentUser?._id && (
+                            <div style={{ position: 'relative' }}>
+                              <button
+                                type='button'
+                                className='profile-action-btn profile-action-btn--subtle'
+                                onClick={() => setProfileMenuOpen((prev) => !prev)}
+                                aria-label='Más opciones de perfil'
+                                aria-haspopup='menu'
+                                aria-expanded={profileMenuOpen}
+                                title='Más opciones'
+                              >
+                                <MoreHorizontal size={16} />
+                              </button>
+
+                              {profileMenuOpen && (
+                                <div
+                                  className='post-card__menu'
+                                  role='menu'
+                                  aria-label='Opciones de usuario'
+                                  style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', minWidth: 205, zIndex: 50 }}
+                                >
+                                  <button
+                                    type='button'
+                                    role='menuitem'
+                                    className='post-card__menu-item'
+                                    onClick={() => {
+                                      setProfileMenuOpen(false)
+                                      setShowMuteModal(true)
+                                    }}
+                                  >
+                                    <VolumeX size={15} />
+                                    <span>{isMutedByMe ? 'Gestionar silencio' : 'Silenciar usuario'}</span>
+                                  </button>
+
+                                  <button
+                                    type='button'
+                                    role='menuitem'
+                                    className='post-card__menu-item post-card__menu-item--danger'
+                                    onClick={() => {
+                                      setProfileMenuOpen(false)
+                                      setShowBlockConfirm(true)
+                                    }}
+                                  >
+                                    <ShieldBan size={15} />
+                                    <span>Bloquear usuario</span>
+                                  </button>
+
+                                  <button
+                                    type='button'
+                                    role='menuitem'
+                                    className='post-card__menu-item post-card__menu-item--danger'
+                                    onClick={() => {
+                                      setProfileMenuOpen(false)
+                                      setShowReportModal(true)
+                                    }}
+                                  >
+                                    <Flag size={15} />
+                                    <span>Reportar perfil</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </>
                       )}
                     </>
                   )}
@@ -891,6 +1005,7 @@ export default function ProfileScreen() {
               )}
 
               {editSuccess && !isEditing && <Alert variant='success'>{editSuccess}</Alert>}
+              {socialFeedback && <Alert variant='success'>{socialFeedback}</Alert>}
               {followError && <Alert variant='error'>{followError}</Alert>}
 
               {isOwnRoute && isEditing && (
@@ -1356,6 +1471,144 @@ export default function ProfileScreen() {
           recursoId={targetUserId}
           onClose={() => setShowReportModal(false)}
         />
+      )}
+
+      {showBlockConfirm && !isOwnRoute && targetUserId && (
+        <div
+          className='report-modal-backdrop'
+          role='dialog'
+          aria-modal='true'
+          aria-label='Confirmar bloqueo de usuario'
+          onClick={() => !socialActionBusy && setShowBlockConfirm(false)}
+        >
+          <div className='report-modal-card' onClick={(e) => e.stopPropagation()}>
+            <h3>¿Bloquear a {profile?.nombre || 'este usuario'}?</h3>
+            <p className='report-modal-muted'>
+              No podrán enviarse mensajes, verse en búsquedas ni interactuar en publicaciones. Se eliminará cualquier seguimiento mutuo. Podrás desbloquearlo en cualquier momento desde Configuración.
+            </p>
+            <div className='report-modal-actions'>
+              <button
+                type='button'
+                className='report-modal-btn'
+                disabled={socialActionBusy}
+                onClick={() => setShowBlockConfirm(false)}
+              >
+                Cancelar
+              </button>
+              <button
+                type='button'
+                className='report-modal-btn report-modal-btn--primary'
+                style={{ background: 'var(--error, #ef4444)' }}
+                disabled={socialActionBusy}
+                onClick={async () => {
+                  setSocialActionBusy(true)
+                  setSocialFeedback('')
+                  try {
+                    await blockUser(targetUserId)
+                    invalidateCache(`profile:user:${targetUserId}`)
+                    invalidateCache('feed:')
+                    setIsFollowing(false)
+                    setFollowsMe(false)
+                    setPosts([])
+                    setProfile((prev) => (prev ? { ...prev, is_blocked_by_me: true } : prev))
+                    setShowBlockConfirm(false)
+                    setSocialFeedback('Usuario bloqueado. Ya no podrán interactuar.')
+                  } catch (err) {
+                    setFollowError(err?.message || 'No se pudo bloquear al usuario')
+                    setShowBlockConfirm(false)
+                  } finally {
+                    setSocialActionBusy(false)
+                  }
+                }}
+              >
+                {socialActionBusy ? 'Bloqueando...' : 'Bloquear usuario'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showMuteModal && !isOwnRoute && targetUserId && (
+        <div
+          className='report-modal-backdrop'
+          role='dialog'
+          aria-modal='true'
+          aria-label='Silenciar usuario'
+          onClick={() => !socialActionBusy && setShowMuteModal(false)}
+        >
+          <div className='report-modal-card' onClick={(e) => e.stopPropagation()}>
+            <h3>Silenciar a {profile?.nombre || 'este usuario'}</h3>
+            <p className='report-modal-muted'>
+              Silenciar no notifica al usuario, no elimina tu seguimiento y te permite seguir visitando su perfil.
+            </p>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', fontSize: '0.9rem' }}>
+              <input type='checkbox' checked={mutePostsOpt} onChange={(e) => setMutePostsOpt(e.target.checked)} />
+              <span>Silenciar publicaciones en mi feed</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', fontSize: '0.9rem' }}>
+              <input type='checkbox' checked={muteNotifsOpt} onChange={(e) => setMuteNotifsOpt(e.target.checked)} />
+              <span>Silenciar notificaciones de este usuario</span>
+            </label>
+            <div className='report-modal-actions'>
+              {isMutedByMe && (
+                <button
+                  type='button'
+                  className='report-modal-btn'
+                  disabled={socialActionBusy}
+                  onClick={async () => {
+                    setSocialActionBusy(true)
+                    try {
+                      await unmuteUser(targetUserId)
+                      setIsMutedByMe(false)
+                      setShowMuteModal(false)
+                      setSocialFeedback('Silencio quitado.')
+                      if (typeof refreshUser === 'function') refreshUser({ retryOnFailure: false, force: true })
+                    } catch (err) {
+                      setFollowError(err?.message || 'No se pudo quitar el silencio')
+                    } finally {
+                      setSocialActionBusy(false)
+                    }
+                  }}
+                >
+                  Quitar silencio
+                </button>
+              )}
+              <button
+                type='button'
+                className='report-modal-btn'
+                disabled={socialActionBusy}
+                onClick={() => setShowMuteModal(false)}
+              >
+                Cancelar
+              </button>
+              <button
+                type='button'
+                className='report-modal-btn report-modal-btn--primary'
+                disabled={socialActionBusy}
+                onClick={async () => {
+                  setSocialActionBusy(true)
+                  setSocialFeedback('')
+                  try {
+                    const res = await muteUser(targetUserId, {
+                      mute_posts: mutePostsOpt,
+                      mute_notifications: muteNotifsOpt
+                    })
+                    setIsMutedByMe(Boolean(res?.data?.muted))
+                    setShowMuteModal(false)
+                    setSocialFeedback(res?.data?.muted ? 'Usuario silenciado.' : 'Silencio quitado.')
+                    if (typeof refreshUser === 'function') refreshUser({ retryOnFailure: false, force: true })
+                  } catch (err) {
+                    setFollowError(err?.message || 'No se pudo guardar el silencio')
+                  } finally {
+                    setSocialActionBusy(false)
+                  }
+                }}
+              >
+                {socialActionBusy ? 'Guardando...' : 'Guardar'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   )

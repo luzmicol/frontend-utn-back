@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 
-const DONUT_COLORS = ['#8b5cf6', '#a855f7', '#c084fc', '#6366f1', '#ec4899', '#38bdf8']
+const DONUT_COLORS = ['var(--primary)', 'var(--primary-soft)', '#6366f1', '#ec4899', '#38bdf8', '#10b981']
 
 function aggregateSeries(daily = [], mode = 'day') {
   if (!Array.isArray(daily) || daily.length === 0) return []
@@ -59,8 +59,8 @@ export function ReportsAreaChart({ dailyReports = [], granularity = 'day' }) {
       <svg viewBox={`0 0 ${width} ${height}`} className='ts-area-svg' role='img' aria-label='Evolución de denuncias'>
         <defs>
           <linearGradient id='tsAreaGrad' x1='0' y1='0' x2='0' y2='1'>
-            <stop offset='0%' stopColor='#8b5cf6' stopOpacity='0.45' />
-            <stop offset='100%' stopColor='#8b5cf6' stopOpacity='0.02' />
+            <stop offset='0%' stopColor='var(--primary)' stopOpacity='0.42' />
+            <stop offset='100%' stopColor='var(--primary)' stopOpacity='0.02' />
           </linearGradient>
         </defs>
 
@@ -69,15 +69,15 @@ export function ReportsAreaChart({ dailyReports = [], granularity = 'day' }) {
           const label = Math.round(maxVal * ratio)
           return (
             <g key={ratio}>
-              <line x1={padX} y1={y} x2={width - padX} y2={y} stroke='rgba(255,255,255,0.08)' strokeDasharray='3 3' />
-              <text x={padX - 8} y={y + 4} textAnchor='end' fill='#8e8e93' fontSize='10'>{label}</text>
+              <line x1={padX} y1={y} x2={width - padX} y2={y} stroke='var(--border)' strokeDasharray='3 3' />
+              <text x={padX - 8} y={y + 4} textAnchor='end' fill='var(--text-muted)' fontSize='10'>{label}</text>
             </g>
           )
         })}
 
         {areaPath && <path d={areaPath} fill='url(#tsAreaGrad)' />}
         {coords.length > 1 && (
-          <path d={linePath} fill='none' stroke='#a78bfa' strokeWidth='2.5' strokeLinecap='round' strokeLinejoin='round' />
+          <path d={linePath} fill='none' stroke='var(--primary-soft)' strokeWidth='2.5' strokeLinecap='round' strokeLinejoin='round' />
         )}
 
         {coords.map((c, idx) => (
@@ -86,8 +86,8 @@ export function ReportsAreaChart({ dailyReports = [], granularity = 'day' }) {
               cx={c.x}
               cy={c.y}
               r={hoveredIdx === idx ? 5.5 : 3.5}
-              fill={hoveredIdx === idx ? '#ffffff' : '#a78bfa'}
-              stroke='#8b5cf6'
+              fill={hoveredIdx === idx ? 'var(--on-primary)' : 'var(--primary-soft)'}
+              stroke='var(--primary)'
               strokeWidth='2'
               style={{ cursor: 'pointer' }}
               onMouseEnter={() => setHoveredIdx(idx)}
@@ -98,9 +98,9 @@ export function ReportsAreaChart({ dailyReports = [], granularity = 'day' }) {
 
         {coords.length > 0 && (
           <>
-            <text x={coords[0].x} y={height - 4} textAnchor='start' fill='#8e8e93' fontSize='10'>{coords[0].date}</text>
+            <text x={coords[0].x} y={height - 4} textAnchor='start' fill='var(--text-muted)' fontSize='10'>{coords[0].date}</text>
             {coords.length > 1 && (
-              <text x={coords[coords.length - 1].x} y={height - 4} textAnchor='end' fill='#8e8e93' fontSize='10'>
+              <text x={coords[coords.length - 1].x} y={height - 4} textAnchor='end' fill='var(--text-muted)' fontSize='10'>
                 {coords[coords.length - 1].date}
               </text>
             )}
@@ -143,7 +143,7 @@ export function CategoryDonutChart({ categories = [] }) {
   return (
     <div className='ts-donut-layout'>
       <svg viewBox='0 0 140 140' className='ts-donut-svg' role='img' aria-label='Distribución de denuncias por categoría'>
-        <circle cx='70' cy='70' r={radius} fill='none' stroke='rgba(255,255,255,0.08)' strokeWidth='16' />
+        <circle cx='70' cy='70' r={radius} fill='none' stroke='var(--border)' strokeWidth='16' />
         {segments.map((seg) => (
           <circle
             key={seg.category}
@@ -158,8 +158,8 @@ export function CategoryDonutChart({ categories = [] }) {
             transform='rotate(-90 70 70)'
           />
         ))}
-        <text x='70' y='67' textAnchor='middle' fill='#f5f5f7' fontSize='20' fontWeight='700'>{total}</text>
-        <text x='70' y='83' textAnchor='middle' fill='#8e8e93' fontSize='10'>Total</text>
+        <text x='70' y='67' textAnchor='middle' fill='var(--text)' fontSize='20' fontWeight='700'>{total}</text>
+        <text x='70' y='83' textAnchor='middle' fill='var(--text-muted)' fontSize='10'>Total</text>
       </svg>
 
       <ul className='ts-donut-legend'>
@@ -184,7 +184,7 @@ export function MiniSparkline({ values = [] }) {
   const pts = safe.map((v, i) => `${i * step},${h - (v / max) * (h - 4) - 2}`).join(' ')
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className='ts-sparkline' aria-hidden='true'>
-      <polyline fill='none' stroke='#a78bfa' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' points={pts} />
+      <polyline fill='none' stroke='var(--primary-soft)' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' points={pts} />
     </svg>
   )
 }

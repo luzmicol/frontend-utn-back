@@ -1,8 +1,62 @@
-import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from './Components/Layout/AppLayout'
 import AuthMiddleware from './Middleware/AuthMiddleware'
 import ErrorBoundary from './Components/UI/ErrorBoundary'
+
+const ROUTE_TITLES = [
+  { match: (p) => p === '/', title: 'Inicio · LOOP' },
+  { match: (p) => p.startsWith('/posts/'), title: 'Publicación · LOOP' },
+  { match: (p) => p.startsWith('/explore'), title: 'Explorar · LOOP' },
+  { match: (p) => p.startsWith('/communities'), title: 'Comunidades · LOOP' },
+  { match: (p) => p.startsWith('/messages'), title: 'Mensajes · LOOP' },
+  { match: (p) => p.startsWith('/notifications'), title: 'Notificaciones · LOOP' },
+  { match: (p) => p === '/profile' || p.startsWith('/users/'), title: 'Perfil · LOOP' },
+  { match: (p) => p.startsWith('/settings'), title: 'Configuración · LOOP' },
+  { match: (p) => p.startsWith('/moderation'), title: 'Moderación · LOOP' },
+  { match: (p) => p.startsWith('/login'), title: 'Iniciar sesión · LOOP' },
+  { match: (p) => p.startsWith('/register'), title: 'Crear cuenta · LOOP' },
+  { match: (p) => p.startsWith('/forgot-password') || p.startsWith('/reset-password'), title: 'Recuperar cuenta · LOOP' },
+  { match: (p) => p.startsWith('/verify-email') || p.startsWith('/resend-email-verification'), title: 'Verificar correo · LOOP' },
+  { match: (p) => p.startsWith('/legal/'), title: 'Información legal · LOOP' },
+  { match: (p) => p.startsWith('/dev/themes'), title: 'Temas Crystal UI · LOOP' }
+]
+
+function GlobalStatusEffects() {
+  const { pathname } = useLocation()
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  )
+
+  useEffect(() => {
+    const entry = ROUTE_TITLES.find((item) => item.match(pathname))
+    document.title = entry ? entry.title : 'LOOP'
+  }, [pathname])
+
+  useEffect(() => {
+    function handleOnline() {
+      setIsOffline(false)
+    }
+    function handleOffline() {
+      setIsOffline(true)
+    }
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [])
+
+  if (!isOffline) return null
+
+  return (
+    <div className='loop-offline-banner' role='status' aria-live='polite'>
+      <span className='loop-offline-banner__dot' aria-hidden='true' />
+      <span>Sin conexión a internet. Algunas acciones no estarán disponibles.</span>
+    </div>
+  )
+}
 
 const LoginScreen = lazy(() => import('./screens/LoginScreen/LoginScreen'))
 const RegisterScreen = lazy(() => import('./screens/RegisterScreen/RegisterScreen'))
@@ -37,6 +91,7 @@ function RouteFallback() {
 const App = () => {
   return (
     <ErrorBoundary>
+      <GlobalStatusEffects />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route element={<AuthMiddleware />}>

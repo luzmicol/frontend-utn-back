@@ -977,10 +977,13 @@ export default function ModerationScreen() {
                 <ul className='ts-list'>
                   {users.map((u) => {
                     const isSelf = String(u._id) === String(user?._id)
-                    const isAdminTarget = u.rol === 'admin' || u.rol === 'super_admin'
+                    const isSuperadminTarget = u.rol === 'superadmin'
+                    const isAdminTarget = u.rol === 'admin' || isSuperadminTarget
                     const isModeratorTarget = u.rol === 'moderator'
-                    const canManageRole = hasPerm('manage_roles') && !isSelf && !isAdminTarget
-                    const canSuspendOrDelete = hasPerm('reactivate_user') && !isSelf && !isAdminTarget
+                    const actorIsSuperadmin = (trustCtx?.role || user?.rol) === 'superadmin'
+                    const canActOnTarget = actorIsSuperadmin ? !isSelf : (!isSelf && !isAdminTarget)
+                    const canManageRole = hasPerm('manage_roles') && canActOnTarget
+                    const canSuspendOrDelete = hasPerm('reactivate_user') && canActOnTarget
 
                     return (
                       <li key={u._id} className='ts-item'>

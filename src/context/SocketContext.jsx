@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { io } from 'socket.io-client'
 import { useAuth } from './AuthContext'
 import { getAuthToken } from '../services/apiClient'
@@ -12,7 +12,7 @@ function getSocketBaseUrl() {
 }
 
 export function SocketProvider({ children }) {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const socketRef = useRef(null)
   const [socket, setSocket] = useState(null)
   const [isConnected, setIsConnected] = useState(false)
@@ -21,7 +21,7 @@ export function SocketProvider({ children }) {
   useEffect(() => {
     const token = getAuthToken()
     const baseUrl = getSocketBaseUrl()
-    if (!user?._id || !token || !baseUrl) {
+    if (!user?._id || user?.suspended || user?.appeal_only || !token || !baseUrl) {
       if (socketRef.current) {
         socketRef.current.disconnect()
         socketRef.current = null
@@ -29,6 +29,7 @@ export function SocketProvider({ children }) {
       Promise.resolve().then(() => {
         setSocket(null)
         setIsConnected(false)
+        setOnlineUsers({})
       })
       return
     }
@@ -38,7 +39,7 @@ export function SocketProvider({ children }) {
       transports: ['websocket'],
       auth: { token },
       reconnection: true,
-      reconnectionAttempts: Infinity,
+      reconnectionAttempts: 10,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 15000
     })
@@ -54,8 +55,19 @@ export function SocketProvider({ children }) {
       setIsConnected(false)
     })
 
-    instance.on('connect_error', () => {
+    instance.on('session:revoked', () => {
       setIsConnected(false)
+      instance.disconnect()
+      logout()
+    })
+
+    instance.on('connect_error', (err) => {
+      setIsConnected(false)
+      const msg = String(err?.message || '')
+      if (msg === 'SESSION_REVOKED' || msg === 'ACCOUNT_SUSPENDED' || msg === 'AUTH_INVALID') {
+        instance.disconnect()
+        logout()
+      }
     })
 
     instance.on('presence:update', (payload) => {
@@ -70,13 +82,14 @@ export function SocketProvider({ children }) {
     })
 
     return () => {
+      instance.removeAllListeners()
       instance.disconnect()
       if (socketRef.current === instance) {
         socketRef.current = null
       }
       setIsConnected(false)
     }
-  }, [user?._id])
+  }, [user?._id, user?.suspended, user?.appeal_only, logout])
 
   const checkPresence = useCallback((userIds) => {
     const current = socketRef.current
@@ -88,8 +101,13 @@ export function SocketProvider({ children }) {
     })
   }, [])
 
+  const contextValue = useMemo(
+    () => ({ socket, isConnected, onlineUsers, checkPresence }),
+    [socket, isConnected, onlineUsers, checkPresence]
+  )
+
   return (
-    <SocketContext.Provider value={{ socket, isConnected, onlineUsers, checkPresence }}>
+    <SocketContext.Provider value={contextValue}>
       {children}
     </SocketContext.Provider>
   )

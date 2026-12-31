@@ -28,13 +28,6 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif
 const MAX_ORIGINAL_BYTES = 15 * 1024 * 1024
 const UNIFIED_ACCEPT = [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_MIME_TYPES].join(',')
 
-function formatTime(seconds) {
-  if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
-  const mins = Math.floor(seconds / 60)
-  const secs = Math.floor(seconds % 60)
-  return `${mins}:${String(secs).padStart(2, '0')}`
-}
-
 export default function PostComposer({
   onPostCreated,
   communityId = null,
@@ -390,13 +383,6 @@ export default function PostComposer({
     }
   }
 
-  const clippedDuration = selectedVideo
-    ? Math.max(0, Number(((selectedVideo.trimEnd || selectedVideo.duration) - (selectedVideo.trimStart || 0)).toFixed(1)))
-    : 0
-  const isTrimmed = Boolean(
-    selectedVideo &&
-    (selectedVideo.trimStart > 0 || (selectedVideo.duration > 0 && selectedVideo.trimEnd < selectedVideo.duration - 0.1))
-  )
   const addMediaDisabled = loading || selectedImages.length >= MAX_IMAGES || Boolean(selectedVideo)
 
   return (

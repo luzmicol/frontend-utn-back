@@ -123,3 +123,30 @@ export async function getMyBookmarks({ page = 1, limit = 20 } = {}) {
     method: 'GET'
   })
 }
+
+export async function updateMyPreferences(preferences = {}) {
+  return await apiRequest('/api/users/me/preferences', {
+    method: 'PUT',
+    body: preferences
+  })
+}
+
+export async function getMutedUsers() {
+  const response = await apiRequest('/api/users/me/muted', {
+    method: 'GET'
+  })
+  return response.data?.muted_users || []
+}
+
+export async function muteUser(user_id, { mute_posts = true, mute_notifications = true } = {}) {
+  return await apiRequest(`/api/users/${user_id}/mute`, {
+    method: 'POST',
+    body: { mute_posts, mute_notifications }
+  })
+}
+
+export async function unmuteUser(user_id) {
+  return await apiRequest(`/api/users/${user_id}/mute`, {
+    method: 'DELETE'
+  })
+}

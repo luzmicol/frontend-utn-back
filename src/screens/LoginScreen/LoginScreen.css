@@ -40,8 +40,8 @@
   border-radius: 999px;
   background: radial-gradient(
     circle,
-    rgba(139, 92, 246, 0.34) 0%,
-    rgba(139, 92, 246, 0.08) 48%,
+    rgba(var(--accent-rgb), 0.34) 0%,
+    rgba(var(--accent-rgb), 0.08) 48%,
     transparent 72%
   );
   filter: blur(10px);
@@ -55,7 +55,7 @@
   height: auto;
   max-width: 100%;
   overflow: visible;
-  filter: drop-shadow(0 6px 20px rgba(139, 92, 246, 0.35));
+  filter: drop-shadow(0 6px 20px rgba(var(--accent-rgb), 0.35));
 }
 
 .login-intro__img-ghost {
