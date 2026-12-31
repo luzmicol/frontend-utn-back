@@ -9,6 +9,7 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  animation: reportModalBackdropIn 160ms var(--ease-crystal, ease-out) both;
 }
 
 .report-modal-card {
@@ -22,6 +23,23 @@
   padding: 1.35rem;
   color: var(--text);
   box-shadow: var(--crystal-highlight, none), 0 24px 60px rgba(0, 0, 0, 0.44);
+  animation: reportModalCardIn 200ms var(--ease-crystal, ease-out) both;
+}
+
+@keyframes reportModalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes reportModalCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .report-modal-card h3 {

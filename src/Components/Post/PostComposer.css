@@ -141,13 +141,15 @@
   transition: background 0.16s ease, opacity 0.15s ease, transform 0.14s ease, box-shadow 0.16s ease;
 }
 
-.post-composer__submit:hover:not(:disabled) {
-  background: var(--crystal-cta-bg-hover, var(--primary-dark));
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .post-composer__submit:hover:not(:disabled) {
+    background: var(--crystal-cta-bg-hover, var(--primary-dark));
+    transform: translateY(-1px);
+  }
 }
 
 .post-composer__submit:active:not(:disabled) {
-  transform: translateY(0) scale(0.985);
+  transform: translateY(0) scale(0.975);
 }
 
 .post-composer__submit:disabled {
@@ -176,13 +178,31 @@
   background: var(--crystal-surface-subtle, var(--surface-elevated));
   color: var(--text-muted);
   cursor: pointer;
-  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+  transition:
+    border-color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    background-color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    transform var(--duration-fast, 150ms) var(--ease-crystal, ease);
 }
 
-.post-composer__add-btn:hover {
-  color: var(--primary-soft);
-  border-color: var(--crystal-active-border, var(--primary));
-  background: var(--crystal-active-bg);
+.post-composer__add-btn svg {
+  transition: transform var(--duration-fast, 150ms) var(--ease-crystal, ease);
+}
+
+@media (hover: hover) {
+  .post-composer__add-btn:hover {
+    color: var(--primary-soft);
+    border-color: var(--crystal-active-border, var(--primary));
+    background: var(--crystal-active-bg);
+  }
+
+  .post-composer__add-btn:hover svg {
+    transform: scale(1.08);
+  }
+}
+
+.post-composer__add-btn:active:not(.post-composer__add-btn--disabled) {
+  transform: scale(0.95);
 }
 
 .post-composer__add-btn--disabled {

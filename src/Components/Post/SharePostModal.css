@@ -9,6 +9,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
+  animation: shareModalBackdropIn 160ms var(--ease-crystal, ease-out) both;
 }
 
 .share-modal {
@@ -23,6 +24,23 @@
   flex-direction: column;
   overflow: hidden;
   box-shadow: var(--crystal-highlight, none), 0 24px 60px rgba(0, 0, 0, 0.44);
+  animation: shareModalDialogIn 200ms var(--ease-crystal, ease-out) both;
+}
+
+@keyframes shareModalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shareModalDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .share-modal__header {

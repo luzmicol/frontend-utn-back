@@ -83,6 +83,9 @@
   --crystal-skeleton-base: rgba(255, 255, 255, 0.06);
   --crystal-skeleton-shine: rgba(255, 255, 255, 0.12);
   --crystal-ring-cutout: #161421;
+  --ease-crystal: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
 
   /* Mensajes del servidor */
   --error: #f87171;

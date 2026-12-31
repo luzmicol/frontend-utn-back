@@ -199,33 +199,6 @@ export default function AppLayout() {
               </div>
             )}
           </div>
-
-          <div className='desktop-topbar__actions'>
-            <NavLink
-              to='/notifications'
-              className={({ isActive }) =>
-                `desktop-topbar__icon-btn${isActive ? ' desktop-topbar__icon-btn--active' : ''}`
-              }
-              aria-label='Notificaciones'
-              title='Notificaciones'
-            >
-              <Bell size={19} strokeWidth={2} />
-              {unreadCount > 0 && (
-                <span className='desktop-topbar__badge'>{badgeText}</span>
-              )}
-            </NavLink>
-
-            <NavLink
-              to='/profile'
-              className={({ isActive }) =>
-                `desktop-topbar__profile-btn${isActive ? ' desktop-topbar__profile-btn--active' : ''}`
-              }
-              aria-label='Mi perfil'
-              title={user?.nombre || 'Mi perfil'}
-            >
-              <Avatar name={user?.nombre || 'Usuario'} avatarUrl={user?.avatar_url} size='sm' />
-            </NavLink>
-          </div>
         </div>
       </header>
 
@@ -328,7 +301,13 @@ export default function AppLayout() {
           }`}
         >
           <Suspense fallback={<RouteFallback />}>
-            <Outlet />
+            {isMessagesRoute ? (
+              <Outlet />
+            ) : (
+              <div key={location.pathname} className='app-route-stage'>
+                <Outlet />
+              </div>
+            )}
           </Suspense>
           {!isMessagesRoute && <AppFooter />}
         </div>

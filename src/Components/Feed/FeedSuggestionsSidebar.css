@@ -27,6 +27,15 @@
     display: flex;
     flex-direction: column;
     gap: 13px;
+    transition:
+      border-color var(--duration-normal, 220ms) var(--ease-crystal, ease),
+      box-shadow var(--duration-normal, 220ms) var(--ease-crystal, ease);
+  }
+
+  @media (hover: hover) {
+    .feed-suggestions__card:hover {
+      border-color: var(--crystal-border-strong, var(--border));
+    }
   }
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -136,6 +145,10 @@
     border-color: transparent;
     color: var(--on-primary, #ffffff);
     transform: translateY(-1px);
+  }
+
+  .feed-suggestions__btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.96);
   }
 
   .feed-suggestions__btn--done {

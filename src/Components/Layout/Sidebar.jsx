@@ -1,6 +1,7 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { PenSquare, LogOut, Shield } from 'lucide-react'
+import { Bell, PenSquare, LogOut, Shield } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
 import { useTheme } from '../../context/ThemeContext'
 import { NAV_ITEMS } from './navItems'
@@ -11,13 +12,21 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
   const location = useLocation()
   const { user } = useAuth()
   const isStaff = user?.rol === 'moderator' || user?.rol === 'admin'
+  const { unreadCount } = useNotifications()
   const { unreadMessagesCount } = useUnreadMessages()
   const { resolvedTheme } = useTheme()
   const logoSrc = resolvedTheme === 'light' ? '/loop-wordmark-dark.png' : '/loop-wordmark.png'
+  const badgeText = unreadCount > 99 ? '99+' : String(unreadCount)
   const messagesBadgeText =
     unreadMessagesCount > 99 ? '99+' : String(unreadMessagesCount)
-  // Perfil y Notificaciones pasan a la barra superior en desktop para evitar duplicados
-  const desktopNavItems = NAV_ITEMS.filter((item) => item.to !== '/profile')
+
+  // Orden principal en PC: Inicio, Explorar, Comunidades, Mensajes, Notificaciones, Perfil, Configuracion
+  const primaryBeforeNotif = NAV_ITEMS.filter((item) =>
+    ['/', '/explore', '/communities', '/messages'].includes(item.to)
+  )
+  const secondaryAfterNotif = NAV_ITEMS.filter(
+    (item) => !['/', '/explore', '/communities', '/messages'].includes(item.to)
+  )
 
   function handleCreatePostClick() {
     navigate('/', { state: { focusComposer: Date.now() } })
@@ -40,7 +49,7 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
         </Link>
 
         <nav className='sidebar__nav'>
-          {desktopNavItems.map(({ to, label, icon: Icon, end }) => (
+          {primaryBeforeNotif.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -56,11 +65,38 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
                 `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
               }
             >
-              <Icon size={20} strokeWidth={2} />
-              <span>{label}</span>
+              <Icon size={20} strokeWidth={2} className='sidebar__icon' />
+              <span>{to === '/' ? 'Inicio' : label}</span>
               {to === '/messages' && unreadMessagesCount > 0 && (
                 <span className='sidebar__badge'>{messagesBadgeText}</span>
               )}
+            </NavLink>
+          ))}
+
+          <NavLink
+            to='/notifications'
+            className={({ isActive }) =>
+              `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
+            }
+          >
+            <Bell size={20} strokeWidth={2} className='sidebar__icon' />
+            <span>Notificaciones</span>
+            {unreadCount > 0 && (
+              <span className='sidebar__badge'>{badgeText}</span>
+            )}
+          </NavLink>
+
+          {secondaryAfterNotif.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
+              }
+            >
+              <Icon size={20} strokeWidth={2} className='sidebar__icon' />
+              <span>{label}</span>
             </NavLink>
           ))}
 
@@ -71,7 +107,7 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
                 `sidebar__link${isActive ? ' sidebar__link--active' : ''}`
               }
             >
-              <Shield size={20} strokeWidth={2} />
+              <Shield size={20} strokeWidth={2} className='sidebar__icon' />
               <span>Moderación</span>
             </NavLink>
           )}

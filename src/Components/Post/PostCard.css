@@ -7,7 +7,17 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    border-color var(--duration-normal, 220ms) var(--ease-crystal, ease),
+    background-color var(--duration-normal, 220ms) var(--ease-crystal, ease),
+    box-shadow var(--duration-normal, 220ms) var(--ease-crystal, ease);
+}
+
+@media (hover: hover) {
+  .post-card:hover {
+    border-color: var(--crystal-border-strong, var(--border));
+    box-shadow: var(--crystal-highlight, none), var(--crystal-shadow, none);
+  }
 }
 
 @media (max-width: 767px) {
@@ -312,6 +322,15 @@
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
+  transition:
+    background-color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    border-color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    transform var(--duration-fast, 150ms) var(--ease-crystal, ease);
+}
+
+.post-card__btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .post-card__btn--ghost {
@@ -367,18 +386,40 @@
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    border-color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    transform var(--duration-fast, 150ms) var(--ease-crystal, ease);
 }
 
-.post-card__action-pill:hover:not(:disabled) {
-  background-color: var(--surface-elevated);
-  color: var(--text);
+.post-card__action-pill svg {
+  transition: transform var(--duration-fast, 150ms) var(--ease-crystal, ease);
+}
+
+@media (hover: hover) {
+  .post-card__action-pill:hover:not(:disabled) {
+    background-color: var(--surface-elevated);
+    color: var(--text);
+  }
+
+  .post-card__action-pill:hover:not(:disabled) svg {
+    transform: scale(1.1);
+  }
+}
+
+.post-card__action-pill:active:not(:disabled) {
+  transform: scale(0.94);
 }
 
 .post-card__action-pill--liked {
   color: var(--primary-soft);
   border-color: rgba(139, 92, 246, 0.32);
   background-color: var(--primary-halo);
+}
+
+.post-card__action-pill--liked svg {
+  animation: crystalHeartPop 280ms var(--ease-crystal, ease);
 }
 
 .post-card__action-pill--reposted {
@@ -396,6 +437,37 @@
   color: var(--primary-soft);
   border-color: var(--primary);
   background-color: var(--primary-halo);
+}
+
+.post-card__action-pill--bookmarked svg {
+  animation: crystalBookmarkPop 260ms var(--ease-crystal, ease);
+}
+
+@keyframes crystalHeartPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.28);
+  }
+  70% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes crystalBookmarkPop {
+  0% {
+    transform: scale(1) translateY(0);
+  }
+  45% {
+    transform: scale(1.18) translateY(-1.5px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
 }
 
 .post-card__repost-banner {

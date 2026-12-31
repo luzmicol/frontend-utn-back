@@ -29,6 +29,18 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  animation: crystalCommentEnter 180ms var(--ease-crystal, ease-out) both;
+}
+
+@keyframes crystalCommentEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .comment-item__header {
@@ -145,9 +157,15 @@
   transition: background 0.16s ease, transform 0.14s ease;
 }
 
-.comment-form__submit:hover:not(:disabled) {
-  background: var(--crystal-cta-bg-hover, var(--primary-dark));
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .comment-form__submit:hover:not(:disabled) {
+    background: var(--crystal-cta-bg-hover, var(--primary-dark));
+    transform: translateY(-1px);
+  }
+}
+
+.comment-form__submit:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
 }
 
 .comment-form__submit:disabled {

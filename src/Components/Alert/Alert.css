@@ -11,6 +11,18 @@
   line-height: 1.45;
   text-align: left;
   overflow-wrap: anywhere;
+  animation: crystalAlertEnter 180ms var(--ease-crystal, ease-out) both;
+}
+
+@keyframes crystalAlertEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .alert a {

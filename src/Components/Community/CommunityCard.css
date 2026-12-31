@@ -7,11 +7,18 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition:
+    border-color var(--duration-normal, 220ms) var(--ease-crystal, ease),
+    box-shadow var(--duration-normal, 220ms) var(--ease-crystal, ease),
+    transform var(--duration-normal, 220ms) var(--ease-crystal, ease);
 }
 
-.community-card:hover {
-  border-color: var(--crystal-border-strong, var(--border));
+@media (hover: hover) {
+  .community-card:hover {
+    border-color: var(--crystal-border-strong, var(--border));
+    box-shadow: var(--crystal-highlight, none), var(--crystal-shadow, none);
+    transform: translateY(-1px);
+  }
 }
 
 .community-card__top {
@@ -108,6 +115,14 @@
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
+  transition:
+    background-color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    color var(--duration-fast, 150ms) var(--ease-crystal, ease),
+    transform var(--duration-fast, 150ms) var(--ease-crystal, ease);
+}
+
+.community-card__btn:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .community-card__btn--primary {
