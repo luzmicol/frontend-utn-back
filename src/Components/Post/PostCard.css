@@ -141,7 +141,7 @@
   flex-direction: column;
   gap: 2px;
   transform-origin: top right;
-  animation: postMenuFadeIn var(--duration-normal, 220ms) var(--ease-crystal, ease-out) backwards;
+  animation: postMenuFadeIn var(--duration-fast, 175ms) var(--ease-crystal-out, ease-out) backwards;
 }
 
 .post-card__menu-item {
@@ -161,10 +161,9 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background-color var(--duration-micro, 140ms) ease,
-    color var(--duration-micro, 140ms) ease,
-    transform var(--duration-micro, 140ms) var(--ease-crystal, ease);
-  animation: postMenuItemStage var(--duration-fast, 180ms) var(--ease-crystal, ease-out) 35ms backwards;
+    background-color var(--duration-micro, 140ms) var(--ease-crystal, ease),
+    color var(--duration-micro, 140ms) var(--ease-crystal, ease),
+    transform var(--duration-press, 110ms) var(--ease-crystal, ease);
 }
 
 .post-card__menu-item:active {
@@ -195,18 +194,7 @@
 @keyframes postMenuFadeIn {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes postMenuItemStage {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(-4px) scale(0.965);
   }
   to {
     opacity: 1;
@@ -414,7 +402,7 @@
     background-color var(--duration-micro, 140ms) var(--ease-crystal, ease),
     color var(--duration-micro, 140ms) var(--ease-crystal, ease),
     border-color var(--duration-micro, 140ms) var(--ease-crystal, ease),
-    transform var(--duration-micro, 140ms) var(--ease-crystal, ease);
+    transform var(--duration-press, 110ms) var(--ease-crystal, ease);
 }
 
 .post-card__action-pill svg {
@@ -428,34 +416,32 @@
   }
 
   .post-card__action-pill:hover:not(:disabled) svg {
-    transform: scale(1.1);
+    transform: scale(1.07);
   }
 }
 
 .post-card__action-pill:active:not(:disabled) {
-  transform: scale(0.94);
+  transform: scale(0.95);
 }
 
 .post-card__action-pill--liked {
   color: var(--primary-soft);
-  border-color: rgba(139, 92, 246, 0.32);
+  border-color: rgba(139, 92, 246, 0.3);
   background-color: var(--primary-halo);
-  animation: crystalPillConfirm 220ms var(--ease-crystal, ease-out);
 }
 
 .post-card__action-pill--liked svg {
-  animation: crystalHeartPop 300ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+  animation: crystalHeartPop 260ms var(--ease-spring, cubic-bezier(0.34, 1.38, 0.64, 1));
 }
 
 .post-card__action-pill--reposted {
   color: var(--success);
   border-color: var(--success-border);
   background-color: var(--success-bg);
-  animation: crystalPillConfirm 220ms var(--ease-crystal, ease-out);
 }
 
 .post-card__action-pill--reposted svg {
-  animation: crystalRepostConfirm 280ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+  animation: crystalRepostConfirm 240ms var(--ease-crystal, ease-out);
 }
 
 .post-card__action-pill--bookmark {
@@ -465,72 +451,45 @@
 
 .post-card__action-pill--bookmarked {
   color: var(--primary-soft);
-  border-color: var(--primary);
+  border-color: rgba(139, 92, 246, 0.34);
   background-color: var(--primary-halo);
-  animation: crystalPillConfirm 220ms var(--ease-crystal, ease-out);
 }
 
 .post-card__action-pill--bookmarked svg {
-  animation: crystalBookmarkPop 280ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
-}
-
-@keyframes crystalPillConfirm {
-  0% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.045);
-  }
-  100% {
-    transform: scale(1);
-  }
+  animation: crystalBookmarkPop 240ms var(--ease-spring, cubic-bezier(0.34, 1.38, 0.64, 1));
 }
 
 @keyframes crystalHeartPop {
   0% {
-    opacity: 0.55;
-    filter: blur(1.4px);
     transform: scale(0.84);
   }
-  50% {
-    opacity: 1;
-    filter: blur(0);
-    transform: scale(1.24);
+  52% {
+    transform: scale(1.18);
   }
   100% {
-    opacity: 1;
-    filter: blur(0);
     transform: scale(1);
   }
 }
 
 @keyframes crystalRepostConfirm {
   0% {
-    opacity: 0.55;
-    filter: blur(1.2px);
-    transform: rotate(-35deg) scale(0.88);
+    opacity: 0.7;
+    transform: rotate(-24deg) scale(0.9);
   }
   100% {
     opacity: 1;
-    filter: blur(0);
     transform: rotate(0deg) scale(1);
   }
 }
 
 @keyframes crystalBookmarkPop {
   0% {
-    opacity: 0.55;
-    filter: blur(1.4px);
     transform: scale(0.88) translateY(0);
   }
-  50% {
-    opacity: 1;
-    filter: blur(0);
-    transform: scale(1.16) translateY(-1.5px);
+  52% {
+    transform: scale(1.12) translateY(-1px);
   }
   100% {
-    opacity: 1;
-    filter: blur(0);
     transform: scale(1) translateY(0);
   }
 }
@@ -579,17 +538,17 @@
   max-height: 520px;
   object-fit: contain;
   display: block;
-  animation: crystalImageReveal var(--duration-reveal, 280ms) var(--ease-crystal, ease-out) backwards;
+  animation: crystalImageReveal var(--duration-reveal, 260ms) var(--ease-crystal, ease-out) backwards;
 }
 
 @keyframes crystalImageReveal {
   from {
-    opacity: 0.72;
-    clip-path: inset(0 0 3% 0 round 16px);
+    opacity: 0;
+    transform: scale(0.99);
   }
   to {
     opacity: 1;
-    clip-path: inset(0 0 0 0 round 16px);
+    transform: scale(1);
   }
 }
 

@@ -9,6 +9,7 @@ import { searchUsers } from '../../services/userService'
 import Avatar from '../UI/Avatar'
 import PostViewerModal from '../Post/PostViewerModal'
 import Sidebar from './Sidebar'
+import AmbientCrystalBackdrop from './AmbientCrystalBackdrop'
 import { NAV_ITEMS } from './navItems'
 import LogoutConfirmModal from './LogoutConfirmModal'
 import LegalAcceptanceGate from '../Legal/LegalAcceptanceGate'
@@ -124,6 +125,7 @@ export default function AppLayout() {
   return (
     <PostViewerProvider>
     <div className='app-layout'>
+      <AmbientCrystalBackdrop />
       <Sidebar
         onLogoutRequest={() => setShowLogoutModal(true)}
         onBrandClick={handleBrandClick}

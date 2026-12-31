@@ -249,7 +249,7 @@
     var(--crystal-skeleton-base) 75%
   );
   background-size: 200% 100%;
-  animation: feedShimmer 1.5s infinite linear;
+  animation: feedShimmer 1.75s infinite ease-in-out;
 }
 
 .feed-skeleton--avatar {

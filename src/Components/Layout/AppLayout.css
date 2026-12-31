@@ -5,8 +5,8 @@
   min-height: 100dvh;
   background-color: var(--bg);
   background-image:
-    radial-gradient(520px circle at 14% 8%, rgba(139, 92, 246, 0.14), transparent 58%),
-    radial-gradient(460px circle at 88% 84%, rgba(124, 58, 237, 0.11), transparent 60%);
+    radial-gradient(640px 420px at 14% 4%, rgba(124, 58, 237, 0.08), transparent 64%),
+    radial-gradient(720px 520px at 90% 92%, rgba(109, 40, 217, 0.1), transparent 66%);
   background-attachment: fixed;
   color: var(--text);
   overflow-x: clip;
@@ -14,42 +14,22 @@
 
 :root[data-theme='light'] .app-layout {
   background-image:
-    radial-gradient(520px circle at 90% 88%, rgba(139, 104, 240, 0.12), transparent 58%),
-    radial-gradient(440px circle at 10% 82%, rgba(167, 139, 250, 0.08), transparent 56%);
+    radial-gradient(680px 480px at 50% 0%, rgba(255, 255, 255, 0.72), transparent 66%),
+    radial-gradient(620px 460px at 90% 90%, rgba(167, 139, 250, 0.09), transparent 64%);
 }
 
 @media (min-width: 1024px) {
   .app-layout {
     background-image:
-      radial-gradient(880px 620px at 8% 6%, rgba(139, 92, 246, 0.18), transparent 60%),
-      radial-gradient(740px 540px at 56% 12%, rgba(124, 58, 237, 0.11), transparent 62%),
-      radial-gradient(920px 680px at 94% 90%, rgba(124, 58, 237, 0.2), transparent 60%),
-      radial-gradient(620px 480px at 14% 92%, rgba(109, 40, 217, 0.12), transparent 58%);
-  }
-
-  /* Líneas ambientales curvas de profundidad en desktop (sin blur pesado ni impacto en clics) */
-  .app-layout::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    background-repeat: no-repeat;
-    background-size: cover;
-    background-position: center;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 960' fill='none'%3E%3Cpath d='M-80 210 C 320 60, 680 340, 1140 170 S 1540 240, 1700 120' stroke='rgba(167,139,250,0.09)' stroke-width='1.1'/%3E%3Cpath d='M-60 440 C 380 560, 760 280, 1220 460 S 1560 400, 1680 510' stroke='rgba(255,255,255,0.04)' stroke-width='1'/%3E%3Cpath d='M120 960 C 480 720, 920 840, 1340 610 S 1580 650, 1700 540' stroke='rgba(139,92,246,0.11)' stroke-width='1.1'/%3E%3Cpath d='M-40 760 C 420 620, 860 920, 1360 760 S 1580 820, 1680 740' stroke='rgba(167,139,250,0.065)' stroke-width='1'/%3E%3C/svg%3E");
+      radial-gradient(760px 520px at 12% 4%, rgba(124, 58, 237, 0.09), transparent 64%),
+      radial-gradient(880px 620px at 92% 90%, rgba(109, 40, 217, 0.11), transparent 64%);
   }
 
   :root[data-theme='light'] .app-layout {
     background-image:
-      radial-gradient(900px 640px at 92% 90%, rgba(139, 104, 240, 0.16), transparent 60%),
-      radial-gradient(760px 540px at 10% 88%, rgba(167, 139, 250, 0.13), transparent 58%),
-      radial-gradient(700px 480px at 54% 4%, rgba(196, 181, 253, 0.14), transparent 62%),
-      radial-gradient(580px 420px at 88% 12%, rgba(139, 104, 240, 0.08), transparent 58%);
-  }
-
-  :root[data-theme='light'] .app-layout::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 960' fill='none'%3E%3Cpath d='M-80 210 C 320 60, 680 340, 1140 170 S 1540 240, 1700 120' stroke='rgba(122,86,228,0.08)' stroke-width='1.1'/%3E%3Cpath d='M-60 440 C 380 560, 760 280, 1220 460 S 1560 400, 1680 510' stroke='rgba(90,94,130,0.05)' stroke-width='1'/%3E%3Cpath d='M120 960 C 480 720, 920 840, 1340 610 S 1580 650, 1700 540' stroke='rgba(122,86,228,0.095)' stroke-width='1.1'/%3E%3Cpath d='M-40 760 C 420 620, 860 920, 1360 760 S 1580 820, 1680 740' stroke='rgba(122,86,228,0.055)' stroke-width='1'/%3E%3C/svg%3E");
+      radial-gradient(960px 560px at 50% 0%, rgba(255, 255, 255, 0.78), transparent 68%),
+      radial-gradient(760px 540px at 92% 90%, rgba(167, 139, 250, 0.09), transparent 64%),
+      radial-gradient(620px 460px at 8% 88%, rgba(196, 181, 253, 0.07), transparent 62%);
   }
 }
 
@@ -60,13 +40,13 @@
 
 .app-route-stage {
   /* backwards evita que transform permanezca aplicado al finalizar y rompa position: fixed en hijos */
-  animation: crystalPageEnter var(--duration-reveal, 280ms) var(--ease-crystal, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  animation: crystalPageEnter var(--duration-reveal, 260ms) var(--ease-crystal, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 @keyframes crystalPageEnter {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -87,13 +67,17 @@
     right: 0;
     height: var(--desktop-topbar-height);
     background: var(--crystal-bar, var(--glass-bar-bg));
-    backdrop-filter: blur(22px) saturate(155%);
-    -webkit-backdrop-filter: blur(22px) saturate(155%);
-    border-bottom: 1px solid var(--crystal-border, var(--border));
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
     z-index: 18;
     display: flex;
     align-items: center;
     padding: 0 24px;
+  }
+
+  :root[data-theme='light'] .desktop-topbar {
+    border-bottom: 1px solid rgba(124, 104, 210, 0.065);
   }
 
   .desktop-topbar__inner {
@@ -193,7 +177,7 @@
     overflow-y: auto;
     z-index: 40;
     transform-origin: top center;
-    animation: crystalExpandFromTop var(--duration-normal, 220ms) var(--ease-crystal, ease-out) backwards;
+    animation: crystalExpandFromTop var(--duration-fast, 175ms) var(--ease-crystal-out, ease-out) backwards;
   }
 
   .desktop-topbar__results-empty {
@@ -212,9 +196,8 @@
     text-decoration: none;
     color: var(--text);
     transition:
-      background-color var(--duration-micro, 140ms) ease,
-      transform var(--duration-micro, 140ms) var(--ease-crystal, ease);
-    animation: crystalStageFade var(--duration-fast, 180ms) var(--ease-crystal, ease-out) 35ms backwards;
+      background-color var(--duration-micro, 140ms) var(--ease-crystal, ease),
+      transform var(--duration-press, 110ms) var(--ease-crystal, ease);
   }
 
   .desktop-topbar__result-item:hover {
@@ -697,7 +680,7 @@
 @keyframes crystalExpandFromTop {
   from {
     opacity: 0;
-    transform: translateY(-4px) scaleY(0.95);
+    transform: translateY(-4px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -708,7 +691,7 @@
 @keyframes crystalExpandFromCorner {
   from {
     opacity: 0;
-    transform: scale(0.92) translateY(-4px);
+    transform: translateY(-4px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -729,13 +712,11 @@
 
 @keyframes crystalIconCrossfade {
   from {
-    opacity: 0.45;
-    filter: blur(1.4px);
-    transform: scale(0.9);
+    opacity: 0.55;
+    transform: scale(0.92);
   }
   to {
     opacity: 1;
-    filter: blur(0);
     transform: scale(1);
   }
 }
@@ -743,7 +724,7 @@
 @keyframes crystalBadgeSpring {
   from {
     opacity: 0;
-    transform: scale(0.6);
+    transform: scale(0.72);
   }
   to {
     opacity: 1;

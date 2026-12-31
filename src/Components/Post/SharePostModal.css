@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: shareModalBackdropIn 160ms var(--ease-crystal, ease-out) both;
+  animation: shareModalBackdropIn var(--duration-fast, 175ms) var(--ease-crystal, ease-out) both;
 }
 
 .share-modal {
@@ -24,7 +24,7 @@
   flex-direction: column;
   overflow: hidden;
   box-shadow: var(--crystal-highlight, none), 0 24px 60px rgba(0, 0, 0, 0.44);
-  animation: shareModalDialogIn 200ms var(--ease-crystal, ease-out) both;
+  animation: shareModalDialogIn var(--duration-modal, 240ms) var(--ease-crystal-out, ease-out) both;
 }
 
 @keyframes shareModalBackdropIn {
@@ -35,11 +35,11 @@
 @keyframes shareModalDialogIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.975);
+    transform: translateY(8px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -195,18 +195,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: shareModalStage var(--duration-fast, 180ms) var(--ease-crystal, ease-out) 55ms backwards;
-}
-
-@keyframes shareModalStage {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .share-modal__note {

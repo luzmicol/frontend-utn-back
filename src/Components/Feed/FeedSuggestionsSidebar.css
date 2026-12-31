@@ -223,7 +223,7 @@
       var(--crystal-skeleton-base) 75%
     );
     background-size: 200% 100%;
-    animation: suggestionsShimmer 1.5s infinite linear;
+    animation: suggestionsShimmer 1.75s infinite ease-in-out;
   }
 
   .feed-suggestions__skeleton--avatar {

@@ -9,11 +9,16 @@
     left: 0;
     bottom: 0;
     width: var(--sidebar-width);
-    background: rgba(11, 10, 18, 0.78);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
-    border-right: 1px solid var(--crystal-border, var(--border));
-    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.045), 6px 0 24px rgba(0, 0, 0, 0.28);
+    background: linear-gradient(
+      180deg,
+      rgba(22, 18, 36, 0.72) 0%,
+      rgba(14, 13, 23, 0.66) 58%,
+      rgba(13, 12, 22, 0.48) 100%
+    );
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    border-right: 1px solid rgba(255, 255, 255, 0.075);
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
     padding: 24px 16px;
     display: flex;
     flex-direction: column;
@@ -22,33 +27,43 @@
     z-index: 20;
   }
 
-  /* Líneas ambientales curvas muy sutiles en la sidebar (modo oscuro) */
+  /* Reflejo lateral muy sutil en el borde derecho de la sidebar (coherente con referencia oscura) */
   .sidebar::before {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
     z-index: 0;
-    background-repeat: no-repeat;
-    background-size: cover;
-    background-position: center;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 900' fill='none'%3E%3Cpath d='M-40 130 C 80 210, 190 150, 290 250' stroke='rgba(167,139,250,0.11)' stroke-width='1'/%3E%3Cpath d='M-30 520 C 100 440, 170 590, 290 500' stroke='rgba(255,255,255,0.045)' stroke-width='1'/%3E%3Cpath d='M-20 760 C 90 680, 195 790, 285 710' stroke='rgba(139,92,246,0.12)' stroke-width='1'/%3E%3C/svg%3E");
+    background: radial-gradient(
+      260px 420px at 100% 18%,
+      rgba(139, 92, 246, 0.12),
+      transparent 70%
+    );
   }
 
-  .sidebar > * {
+  .sidebar > *:not(.crystal-ambient-sidebar) {
     position: relative;
     z-index: 1;
   }
 
-  /* Modo claro: superficie integrada y suave, sin gradiente intenso */
+  /* Modo claro: superficie cristalina blanca suave que deja respirar la onda lavanda inferior */
   :root[data-theme='light'] .sidebar {
-    background: rgba(248, 249, 253, 0.84);
-    border-right: 1px solid rgba(39, 40, 56, 0.07);
-    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7), 4px 0 18px rgba(39, 40, 56, 0.035);
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.76) 0%,
+      rgba(252, 251, 255, 0.68) 64%,
+      rgba(250, 248, 255, 0.46) 100%
+    );
+    border-right: 1px solid rgba(124, 104, 210, 0.085);
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.75);
   }
 
   :root[data-theme='light'] .sidebar::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 900' fill='none'%3E%3Cpath d='M-40 130 C 80 210, 190 150, 290 250' stroke='rgba(122,86,228,0.08)' stroke-width='1'/%3E%3Cpath d='M-30 520 C 100 440, 170 590, 290 500' stroke='rgba(80,84,120,0.055)' stroke-width='1'/%3E%3Cpath d='M-20 760 C 90 680, 195 790, 285 710' stroke='rgba(122,86,228,0.09)' stroke-width='1'/%3E%3C/svg%3E");
+    background: radial-gradient(
+      240px 360px at 100% 14%,
+      rgba(255, 255, 255, 0.45),
+      transparent 72%
+    );
   }
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -122,16 +137,16 @@
     font-size: 0.93rem;
     font-weight: 500;
     transition:
-      background-color var(--duration-normal, 220ms) var(--ease-crystal, ease),
-      color var(--duration-fast, 180ms) ease,
-      border-color var(--duration-normal, 220ms) ease,
-      transform var(--duration-micro, 140ms) var(--ease-crystal, ease),
-      box-shadow var(--duration-normal, 220ms) ease;
+      background-color var(--duration-normal, 210ms) var(--ease-crystal, ease),
+      color var(--duration-fast, 175ms) var(--ease-crystal, ease),
+      border-color var(--duration-normal, 210ms) var(--ease-crystal, ease),
+      transform var(--duration-press, 110ms) var(--ease-crystal, ease),
+      box-shadow var(--duration-normal, 210ms) var(--ease-crystal, ease);
   }
 
   .sidebar__icon {
     flex-shrink: 0;
-    transition: transform var(--duration-fast, 150ms) var(--ease-crystal, ease);
+    transition: transform var(--duration-micro, 140ms) var(--ease-crystal, ease);
   }
 
   @media (hover: hover) {
@@ -141,7 +156,7 @@
     }
 
     .sidebar__link:hover .sidebar__icon {
-      transform: translateX(2px) scale(1.04);
+      transform: translateX(1.5px);
     }
   }
 
@@ -158,18 +173,16 @@
   }
 
   .sidebar__link--active .sidebar__icon {
-    animation: sidebarIconCrossfade var(--duration-fast, 180ms) var(--ease-crystal, ease-out);
+    animation: sidebarIconCrossfade var(--duration-fast, 175ms) var(--ease-crystal, ease-out);
   }
 
   @keyframes sidebarIconCrossfade {
     from {
-      opacity: 0.45;
-      filter: blur(1.4px);
-      transform: scale(0.9);
+      opacity: 0.55;
+      transform: scale(0.92);
     }
     to {
       opacity: 1;
-      filter: blur(0);
       transform: scale(1);
     }
   }

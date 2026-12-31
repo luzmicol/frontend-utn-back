@@ -42,15 +42,29 @@
   z-index: 60;
   box-sizing: border-box;
   width: min(320px, calc(100vw - 24px));
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  background: var(--crystal-surface-strong, var(--surface));
+  backdrop-filter: var(--crystal-blur, blur(22px) saturate(150%));
+  -webkit-backdrop-filter: var(--crystal-blur, blur(22px) saturate(150%));
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  border-radius: 16px;
   padding: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--crystal-highlight, none), 0 16px 38px rgba(0, 0, 0, 0.34);
   display: flex;
   flex-direction: column;
   gap: 8px;
   overflow: hidden;
+  animation: emojiPanelOpen var(--duration-fast, 175ms) var(--ease-crystal-out, ease-out) backwards;
+}
+
+@keyframes emojiPanelOpen {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .emoji-picker__panel--top {

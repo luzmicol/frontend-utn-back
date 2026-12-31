@@ -5,6 +5,7 @@ import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
 import { useTheme } from '../../context/ThemeContext'
 import { NAV_ITEMS } from './navItems'
+import AmbientCrystalBackdrop from './AmbientCrystalBackdrop'
 import './Sidebar.css'
 
 export default function Sidebar({ onLogoutRequest, onBrandClick }) {
@@ -34,6 +35,7 @@ export default function Sidebar({ onLogoutRequest, onBrandClick }) {
 
   return (
     <aside className='sidebar' aria-label='Navegacion principal'>
+      <AmbientCrystalBackdrop variant='sidebar' />
       <div className='sidebar__top'>
         <Link
           to='/'

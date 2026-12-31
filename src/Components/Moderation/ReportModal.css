@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  animation: reportModalBackdropIn 160ms var(--ease-crystal, ease-out) both;
+  animation: reportModalBackdropIn var(--duration-fast, 175ms) var(--ease-crystal, ease-out) both;
 }
 
 .report-modal-card {
@@ -23,7 +23,7 @@
   padding: 1.35rem;
   color: var(--text);
   box-shadow: var(--crystal-highlight, none), 0 24px 60px rgba(0, 0, 0, 0.44);
-  animation: reportModalCardIn 200ms var(--ease-crystal, ease-out) both;
+  animation: reportModalCardIn var(--duration-modal, 240ms) var(--ease-crystal-out, ease-out) both;
 }
 
 @keyframes reportModalBackdropIn {
@@ -34,11 +34,11 @@
 @keyframes reportModalCardIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.975);
+    transform: translateY(8px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -63,18 +63,6 @@
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 0.25rem;
-  animation: reportModalStage var(--duration-fast, 180ms) var(--ease-crystal, ease-out) 55ms backwards;
-}
-
-@keyframes reportModalStage {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .report-modal-btn {
