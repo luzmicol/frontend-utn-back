@@ -1,0 +1,71 @@
+.scroll-top-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 26px;
+  z-index: 30;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  background: var(--crystal-surface-strong, var(--surface-elevated));
+  backdrop-filter: var(--crystal-blur, blur(20px) saturate(145%));
+  -webkit-backdrop-filter: var(--crystal-blur, blur(20px) saturate(145%));
+  box-shadow: var(--crystal-highlight, none), var(--crystal-shadow-soft, 0 8px 24px rgba(0, 0, 0, 0.28));
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(10px) scale(0.94);
+  pointer-events: none;
+  transition:
+    opacity var(--duration-normal, 210ms) var(--ease-crystal, ease),
+    transform var(--duration-normal, 210ms) var(--ease-crystal, ease),
+    border-color var(--duration-micro, 140ms) var(--ease-crystal, ease),
+    color var(--duration-micro, 140ms) var(--ease-crystal, ease),
+    background-color var(--duration-micro, 140ms) var(--ease-crystal, ease);
+}
+
+.scroll-top-btn--visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .scroll-top-btn--visible:hover {
+    border-color: var(--crystal-border-accent, var(--primary));
+    color: var(--primary-soft);
+    transform: translateY(-2px) scale(1.02);
+  }
+}
+
+.scroll-top-btn--visible:active {
+  transform: scale(0.94);
+}
+
+.scroll-top-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .scroll-top-btn {
+    right: 16px;
+    bottom: calc(var(--mobile-nav-height, 64px) + 16px);
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-top-btn {
+    transition: opacity 80ms linear;
+    transform: none;
+  }
+  .scroll-top-btn--visible:hover,
+  .scroll-top-btn--visible:active {
+    transform: none;
+  }
+}

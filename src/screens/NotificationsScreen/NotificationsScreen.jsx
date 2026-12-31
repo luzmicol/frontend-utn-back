@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bell, CheckCheck, RefreshCw, Shield, Trash2 } from 'lucide-react'
+import { Bell, CheckCheck, MessageCircle, RefreshCw, Shield, Trash2, UserCheck, UserPlus } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
+import { useToast } from '../../context/ToastContext'
+import { followUser } from '../../services/userService'
 import {
   deleteAllNotifications,
   deleteNotification,
@@ -10,7 +12,14 @@ import {
   markAllNotificationsAsRead,
   markNotificationAsRead
 } from '../../services/notificationService'
-import { fetchWithCache, getCachedData, setCachedData } from '../../utils/memoryCache'
+import {
+  SHARED_CACHE_KEYS,
+  fetchWithCache,
+  getCachedData,
+  invalidateCache,
+  setCachedData
+} from '../../utils/memoryCache'
+import { groupNotifications } from '../../utils/notificationGrouping'
 import Avatar from '../../Components/UI/Avatar'
 import Alert from '../../Components/Alert/Alert'
 import './NotificationsScreen.css'
@@ -60,11 +69,18 @@ export default function NotificationsScreen() {
   const navigate = useNavigate()
   const { user: currentUser } = useAuth()
   const { unreadCount, setUnreadCount, decrementUnread } = useNotifications()
+  const { showToast } = useToast()
   const autoMarkedRef = useRef(false)
   const initialUnreadCountRef = useRef(unreadCount)
 
   const initialCache = getCachedData(NOTIFICATIONS_CACHE_KEY)?.data
   const [notifications, setNotifications] = useState(() => initialCache?.notifications ?? [])
+  const [followedActorIds, setFollowedActorIds] = useState(() => new Set())
+  const [followingBusyIds, setFollowingBusyIds] = useState(() => new Set())
+  const groupedNotifications = useMemo(
+    () => groupNotifications(notifications),
+    [notifications]
+  )
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(() => Boolean(initialCache?.hasMore))
   const [loading, setLoading] = useState(() => !initialCache)
@@ -236,6 +252,57 @@ export default function NotificationsScreen() {
     }
   }
 
+  async function handleQuickFollow(event, actorId, actorName) {
+    event.stopPropagation()
+    const id = String(actorId || '')
+    if (!id || followingBusyIds.has(id) || followedActorIds.has(id)) return
+
+    setFollowingBusyIds((prev) => new Set(prev).add(id))
+    try {
+      await followUser(id)
+      setFollowedActorIds((prev) => new Set(prev).add(id))
+      invalidateCache(SHARED_CACHE_KEYS.PUBLIC_USERS_PAGE1)
+      invalidateCache(SHARED_CACHE_KEYS.FEED_POSTS)
+      invalidateCache(`profile:follows:${id}:`)
+      showToast({
+        message: `Ahora seguís a ${actorName || 'este usuario'}`,
+        variant: 'success',
+        durationMs: 2400
+      })
+    } catch (err) {
+      const msg = String(err?.message || '')
+      if (msg.toLowerCase().includes('ya sigues')) {
+        setFollowedActorIds((prev) => new Set(prev).add(id))
+      } else {
+        showToast({
+          message: msg || 'No se pudo seguir al usuario.',
+          variant: 'error'
+        })
+      }
+    } finally {
+      setFollowingBusyIds((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+    }
+  }
+
+  async function handleOpenGroup(groupEntry) {
+    const unreadItems = groupEntry.items.filter((item) => !item.leida)
+    if (unreadItems.length > 0) {
+      const unreadIds = new Set(unreadItems.map((i) => i._id))
+      setNotifications((prev) =>
+        prev.map((n) => (unreadIds.has(n._id) ? { ...n, leida: true } : n))
+      )
+      for (let i = 0; i < unreadItems.length; i += 1) {
+        decrementUnread()
+      }
+      Promise.allSettled(unreadItems.map((item) => markNotificationAsRead(item._id))).catch(() => {})
+    }
+    await handleOpenNotification({ ...groupEntry.latest, leida: true })
+  }
+
   async function handleDelete(event, notification) {
     event.stopPropagation()
     if (deletingId) return
@@ -346,9 +413,10 @@ export default function NotificationsScreen() {
       {!loading && notifications.length > 0 && (
         <>
           <ul className='notifications-list'>
-            {notifications.map((notif) => {
+            {groupedNotifications.map((entry) => {
+              const notif = entry.latest
               const isModerationNotif = String(notif.tipo || '').startsWith('moderation_')
-              const actor = notif.fk_id_emisor
+              const actor = entry.actors[0] || notif.fk_id_emisor
               const actorId =
                 actor && typeof actor === 'object' ? actor._id : actor || null
               const actorProfilePath = actorId
@@ -358,6 +426,17 @@ export default function NotificationsScreen() {
                 : null
               const actorName = actor?.nombre || 'Usuario'
               const actionText = TYPE_TEXT[notif.tipo] || 'interactuó contigo'
+              const canQuickFollow =
+                !entry.isGroup &&
+                notif.tipo === 'follow' &&
+                Boolean(actorId) &&
+                String(actorId) !== String(currentUser?._id || '')
+              const isQuickFollowed = canQuickFollow && followedActorIds.has(String(actorId))
+              const isQuickFollowBusy = canQuickFollow && followingBusyIds.has(String(actorId))
+              const conversationId =
+                notif.fk_id_conversacion && typeof notif.fk_id_conversacion === 'object'
+                  ? notif.fk_id_conversacion._id
+                  : notif.fk_id_conversacion
 
               if (isModerationNotif) {
                 return (
@@ -397,16 +476,20 @@ export default function NotificationsScreen() {
 
               return (
                 <li
-                  key={notif._id}
-                  className={`notification-item${!notif.leida ? ' notification-item--unread' : ''}`}
-                  onClick={() => handleOpenNotification(notif)}
+                  key={entry.id}
+                  className={`notification-item${entry.unread ? ' notification-item--unread' : ''}`}
+                  onClick={() => (entry.isGroup ? handleOpenGroup(entry) : handleOpenNotification(notif))}
                   role='button'
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.target !== e.currentTarget) return
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
-                      handleOpenNotification(notif)
+                      if (entry.isGroup) {
+                        handleOpenGroup(entry)
+                      } else {
+                        handleOpenNotification(notif)
+                      }
                     }
                   }}
                 >
@@ -432,46 +515,84 @@ export default function NotificationsScreen() {
                   )}
 
                   <div className='notification-item__body'>
-                    <p className='notification-item__text'>
-                      {actorProfilePath ? (
-                        <Link
-                          to={actorProfilePath}
-                          className='notification-item__actor-link'
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <strong>{actorName}</strong>
-                          {actor?.username && (
-                            <span className='notification-item__username'> @{actor.username}</span>
-                          )}
-                        </Link>
-                      ) : (
-                        <>
-                          <strong>{actorName}</strong>
-                          {actor?.username && (
-                            <span className='notification-item__username'> @{actor.username}</span>
-                          )}
-                        </>
-                      )}{' '}
-                      {actionText}
-                    </p>
+                    {entry.isGroup && entry.description ? (
+                      <p className='notification-item__text'>
+                        <strong>{entry.description.lead}</strong>{' '}
+                        {entry.description.action}
+                        <span className='notification-item__count-pill' aria-label={`${entry.count} interacciones`}>
+                          {entry.count}
+                        </span>
+                      </p>
+                    ) : (
+                      <p className='notification-item__text'>
+                        {actorProfilePath ? (
+                          <Link
+                            to={actorProfilePath}
+                            className='notification-item__actor-link'
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <strong>{actorName}</strong>
+                            {actor?.username && (
+                              <span className='notification-item__username'> @{actor.username}</span>
+                            )}
+                          </Link>
+                        ) : (
+                          <>
+                            <strong>{actorName}</strong>
+                            {actor?.username && (
+                              <span className='notification-item__username'> @{actor.username}</span>
+                            )}
+                          </>
+                        )}{' '}
+                        {actionText}
+                      </p>
+                    )}
                     <time className='notification-item__time' dateTime={notif.fecha_creacion}>
                       {formatRelativeDate(notif.fecha_creacion)}
                     </time>
                   </div>
 
                   <div className='notification-item__right'>
-                    {!notif.leida && (
+                    {canQuickFollow && (
+                      <button
+                        type='button'
+                        className={`notification-item__quick-btn${isQuickFollowed ? ' notification-item__quick-btn--done' : ''}`}
+                        onClick={(e) => handleQuickFollow(e, actorId, actorName)}
+                        disabled={isQuickFollowBusy || isQuickFollowed}
+                      >
+                        {isQuickFollowed ? <UserCheck size={13} /> : <UserPlus size={13} />}
+                        <span>{isQuickFollowed ? 'Siguiendo' : isQuickFollowBusy ? '...' : 'Seguir'}</span>
+                      </button>
+                    )}
+                    {!entry.isGroup && notif.tipo === 'message' && (
+                      <button
+                        type='button'
+                        className='notification-item__quick-btn'
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          navigate('/messages', {
+                            state: { conversationId: conversationId || null }
+                          })
+                        }}
+                      >
+                        <MessageCircle size={13} />
+                        <span>Responder</span>
+                      </button>
+                    )}
+                    {entry.unread && (
                       <span className='notification-item__dot' aria-label='No leida' />
                     )}
-                    <button
-                      type='button'
-                      className='notification-item__delete'
-                      onClick={(e) => handleDelete(e, notif)}
-                      disabled={deletingId === notif._id}
-                      aria-label='Eliminar notificacion'
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    {!entry.isGroup && (
+                      <button
+                        type='button'
+                        className='notification-item__delete'
+                        onClick={(e) => handleDelete(e, notif)}
+                        disabled={deletingId === notif._id}
+                        aria-label='Eliminar notificacion'
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
                 </li>
               )

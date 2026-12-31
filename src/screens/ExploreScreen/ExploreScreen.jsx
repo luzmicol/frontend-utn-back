@@ -1271,8 +1271,15 @@ export default function ExploreScreen() {
               </span>
               <h2 className='loop-empty__title'>Sin tendencias recientes</h2>
               <p className='loop-empty__text'>
-                Todavía no hay publicaciones con actividad en los últimos 7 días.
+                Todavía no hay publicaciones destacadas en los últimos 7 días.
               </p>
+              <button
+                type='button'
+                className='explore-retry-btn'
+                onClick={() => setActiveTab('for_you')}
+              >
+                Ver Para vos
+              </button>
             </div>
           )}
 
@@ -1342,12 +1349,29 @@ export default function ExploreScreen() {
           )}
 
           {!peopleLoading && !peopleError && people.length === 0 && (
-            <div className='explore-empty'>
-              <p className='explore-empty__text'>
+            <div className='loop-empty'>
+              <span className='loop-empty__icon' aria-hidden='true'>
+                <Users size={22} />
+              </span>
+              <h2 className='loop-empty__title'>
                 {debouncedPeopleQuery
-                  ? 'No se encontraron personas para esta búsqueda.'
-                  : 'No hay personas disponibles para mostrar.'}
+                  ? 'No encontramos personas con ese nombre'
+                  : 'No hay personas para mostrar'}
+              </h2>
+              <p className='loop-empty__text'>
+                {debouncedPeopleQuery
+                  ? `Probá con otro término o revisá si «${debouncedPeopleQuery}» está bien escrito.`
+                  : 'Cuando haya nuevos perfiles públicos disponibles aparecerán acá.'}
               </p>
+              {debouncedPeopleQuery && (
+                <button
+                  type='button'
+                  className='explore-retry-btn'
+                  onClick={() => setPeopleQuery('')}
+                >
+                  Limpiar búsqueda
+                </button>
+              )}
             </div>
           )}
 
@@ -1387,9 +1411,13 @@ export default function ExploreScreen() {
           </div>
 
           {!debouncedPostsQuery && (
-            <div className='explore-empty'>
-              <p className='explore-empty__text'>
-                Escribí una palabra o frase para buscar publicaciones en LOOP.
+            <div className='loop-empty'>
+              <span className='loop-empty__icon' aria-hidden='true'>
+                <Search size={22} />
+              </span>
+              <h2 className='loop-empty__title'>Buscá publicaciones en LOOP</h2>
+              <p className='loop-empty__text'>
+                Escribí una palabra clave o frase para encontrar publicaciones relevantes.
               </p>
             </div>
           )}
@@ -1408,16 +1436,27 @@ export default function ExploreScreen() {
                 className='explore-retry-btn'
                 onClick={() => handleRetryTab('posts')}
               >
-                Reintentar
+                Intentar nuevamente
               </button>
             </div>
           )}
 
           {debouncedPostsQuery && !postsSearchLoading && !postsSearchError && searchedPosts.length === 0 && (
-            <div className='explore-empty'>
-              <p className='explore-empty__text'>
-                No se encontraron publicaciones para «{debouncedPostsQuery}».
+            <div className='loop-empty'>
+              <span className='loop-empty__icon' aria-hidden='true'>
+                <Search size={22} />
+              </span>
+              <h2 className='loop-empty__title'>Sin publicaciones coincidentes</h2>
+              <p className='loop-empty__text'>
+                No encontramos publicaciones para «{debouncedPostsQuery}». Probá con otro término.
               </p>
+              <button
+                type='button'
+                className='explore-retry-btn'
+                onClick={() => setPostsSearchQuery('')}
+              >
+                Limpiar búsqueda
+              </button>
             </div>
           )}
 
@@ -1483,12 +1522,29 @@ export default function ExploreScreen() {
           )}
 
           {!communitiesLoading && !communitiesError && communities.length === 0 && (
-            <div className='explore-empty'>
-              <p className='explore-empty__text'>
+            <div className='loop-empty'>
+              <span className='loop-empty__icon' aria-hidden='true'>
+                <Sparkles size={22} />
+              </span>
+              <h2 className='loop-empty__title'>
                 {communitiesQuery.trim()
-                  ? 'No se encontraron comunidades para esta búsqueda.'
-                  : 'Todavía no hay comunidades disponibles.'}
+                  ? 'No encontramos comunidades con ese criterio'
+                  : 'Todavía no hay comunidades disponibles'}
+              </h2>
+              <p className='loop-empty__text'>
+                {communitiesQuery.trim()
+                  ? `Probá con otro término para «${communitiesQuery.trim()}» o explorá todas las comunidades.`
+                  : 'Cuando se creen espacios públicos en LOOP aparecerán acá.'}
               </p>
+              {communitiesQuery.trim() && (
+                <button
+                  type='button'
+                  className='explore-retry-btn'
+                  onClick={() => setCommunitiesQuery('')}
+                >
+                  Limpiar búsqueda
+                </button>
+              )}
             </div>
           )}
 

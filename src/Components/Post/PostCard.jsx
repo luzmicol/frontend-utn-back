@@ -3,6 +3,12 @@ import { Link } from 'react-router-dom'
 import { Pencil, Trash2, Users, Check, X, MessageCircle, Repeat2, ImagePlus, ImageOff, Send, MoreHorizontal, ChevronLeft, ChevronRight, Flag } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { usePostViewer } from '../../context/PostViewerContext'
+import { useToast } from '../../context/ToastContext'
+import {
+  cancelDeferredDelete,
+  isDeferredDeletePending,
+  scheduleDeferredDelete
+} from '../../utils/deferredDeleteQueue'
 import { updatePost, deletePost, uploadPostImage } from '../../services/postService'
 import { hideModeratedContent } from '../../services/moderationService'
 import ReportModal from '../Moderation/ReportModal'
@@ -85,6 +91,24 @@ export default function PostCard({
 }) {
   const { user } = useAuth()
   const postViewer = usePostViewer()
+  const { showToast } = useToast()
+  const deleteQueueKey = `post:${post._id}`
+  const [pendingSelfDelete, setPendingSelfDelete] = useState(() =>
+    isDeferredDeletePending(deleteQueueKey)
+  )
+  const isMountedRef = useRef(true)
+  const onPostDeletedRef = useRef(onPostDeleted)
+
+  useEffect(() => {
+    onPostDeletedRef.current = onPostDeleted
+  }, [onPostDeleted])
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
   const isAuthor = Boolean(user?._id && post.fk_id_usuario?._id === user._id)
   const isModeratorOrAdmin = Boolean(
     user?.rol === 'superadmin' ||
@@ -333,14 +357,57 @@ export default function PostCard({
   }
 
   async function handleConfirmDelete() {
+    if (isAuthor) {
+      // Eliminacion diferida a nivel de sesion: sobrevive al desmontaje hasta vencer 4500ms o Deshacer
+      setConfirmDelete(false)
+      setActionError(null)
+      const targetId = post._id
+      const queueKey = `post:${targetId}`
+      const scheduled = scheduleDeferredDelete({
+        key: queueKey,
+        delayMs: 4500,
+        commit: () => deletePost(targetId),
+        onSuccess: () => {
+          if (onPostDeletedRef.current) {
+            onPostDeletedRef.current(targetId)
+          }
+        },
+        onError: (err) => {
+          if (isMountedRef.current) {
+            setPendingSelfDelete(false)
+            setActionError(err?.message || 'No se pudo eliminar la publicacion.')
+          }
+          showToast({
+            message: err?.message || 'No se pudo eliminar la publicacion.',
+            variant: 'error'
+          })
+        },
+        onCancel: () => {
+          if (isMountedRef.current) {
+            setPendingSelfDelete(false)
+          }
+        }
+      })
+
+      if (!scheduled) return
+      setPendingSelfDelete(true)
+
+      showToast({
+        message: 'Publicación eliminada',
+        variant: 'info',
+        durationMs: 4500,
+        actionLabel: 'Deshacer',
+        onAction: () => {
+          cancelDeferredDelete(queueKey)
+        }
+      })
+      return
+    }
+
     try {
       setActionLoading(true)
       setActionError(null)
-      if (isAuthor) {
-        await deletePost(post._id)
-      } else {
-        await hideModeratedContent('post', post._id, 'Publicación ocultada desde el feed por moderación')
-      }
+      await hideModeratedContent('post', post._id, 'Publicación ocultada desde el feed por moderación')
       if (onPostDeleted) {
         onPostDeleted(post._id)
       }
@@ -358,6 +425,10 @@ export default function PostCard({
       : null
 
   const activeRepostLabel = repostedByLabel || feedRepostLabel
+
+  if (pendingSelfDelete) {
+    return null
+  }
 
   return (
     <article

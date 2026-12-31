@@ -5,8 +5,10 @@ import { useAuth } from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
 import { PostViewerProvider } from '../../context/PostViewerContext'
+import { ToastProvider } from '../../context/ToastContext'
 import { searchUsers } from '../../services/userService'
 import Avatar from '../UI/Avatar'
+import ScrollToTopButton from '../UI/ScrollToTopButton'
 import PostViewerModal from '../Post/PostViewerModal'
 import Sidebar from './Sidebar'
 import AmbientCrystalBackdrop from './AmbientCrystalBackdrop'
@@ -124,6 +126,7 @@ export default function AppLayout() {
   }
 
   return (
+    <ToastProvider>
     <PostViewerProvider>
     <NavigationScrollManager />
     <div className='app-layout'>
@@ -351,9 +354,11 @@ export default function AppLayout() {
         onConfirm={handleConfirmLogout}
       />
 
+      <ScrollToTopButton disabled={isMessagesRoute} />
       <PostViewerModal />
       <LegalAcceptanceGate />
     </div>
     </PostViewerProvider>
+    </ToastProvider>
   )
 }

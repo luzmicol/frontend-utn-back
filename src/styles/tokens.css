@@ -343,9 +343,64 @@ button {
 @media (pointer: coarse) {
   .post-card__icon-btn,
   .comment-item__delete,
+  .comment-item__reply,
   .notification-item__delete,
   .chat-view__back {
     min-width: 40px;
     min-height: 40px;
+  }
+}
+
+/* Modulo 7: Feedback tactil visual y Hover inteligente Crystal UI */
+.sidebar__link,
+.mobile-nav__link,
+.community-card,
+.notification-item,
+.conversation-row,
+.explore-person-card,
+.explore-community-card {
+  transition:
+    background-color var(--duration-micro, 140ms) var(--ease-crystal, ease),
+    border-color var(--duration-micro, 140ms) var(--ease-crystal, ease),
+    color var(--duration-micro, 140ms) var(--ease-crystal, ease),
+    transform var(--duration-press, 110ms) var(--ease-crystal, ease);
+}
+
+.sidebar__link:active,
+.mobile-nav__link:active,
+.community-card__btn:active:not(:disabled),
+.explore-retry-btn:active:not(:disabled),
+.explore-load-more:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.post-card__avatar-link .loop-avatar,
+.notification-item__avatar-link .loop-avatar {
+  transition: transform var(--duration-micro, 140ms) var(--ease-crystal, ease), box-shadow var(--duration-micro, 140ms) var(--ease-crystal, ease);
+}
+
+@media (hover: hover) {
+  .post-card__avatar-link:hover .loop-avatar,
+  .notification-item__avatar-link:hover .loop-avatar {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 2px rgba(var(--accent-soft-rgb), 0.42);
+  }
+
+  .community-card:hover,
+  .notification-item:hover,
+  .conversation-row:hover {
+    border-color: var(--crystal-border-accent, rgba(var(--accent-soft-rgb), 0.32));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar__link:active,
+  .mobile-nav__link:active,
+  .community-card__btn:active:not(:disabled),
+  .explore-retry-btn:active:not(:disabled),
+  .explore-load-more:active:not(:disabled),
+  .post-card__avatar-link:hover .loop-avatar,
+  .notification-item__avatar-link:hover .loop-avatar {
+    transform: none;
   }
 }

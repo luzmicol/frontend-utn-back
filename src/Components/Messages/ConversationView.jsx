@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useSocket } from '../../context/SocketContext'
 import { useNotifications } from '../../context/NotificationContext'
 import { useUnreadMessages } from '../../context/UnreadMessagesContext'
-import { invalidateCache } from '../../utils/memoryCache'
+import { getCacheEpoch, invalidateCache } from '../../utils/memoryCache'
+import { clearDraft, getDraft, setDraft } from '../../utils/draftStorage'
 import { getAuthToken } from '../../services/apiClient'
 import {
   acceptConversationRequest,
@@ -233,8 +234,86 @@ export default function ConversationView({
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(null)
 
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() =>
+    getDraft(currentUser?._id, 'chat', conversation?._id)
+  )
+  const textRef = useRef(text)
+  const activeDraftTargetRef = useRef({
+    userId: currentUser?._id || null,
+    convId: conversation?._id || null
+  })
+  const draftTimerRef = useRef(null)
   const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    textRef.current = text
+  }, [text])
+
+  // Restaurar borrador al cambiar de conversacion o usuario, protegiendo contra logout (epoch) y cambios rapidos
+  useEffect(() => {
+    let cancelled = false
+    const userId = currentUser?._id || null
+    const convId = conversation?._id || null
+    const effectEpoch = getCacheEpoch()
+
+    if (!userId || !convId) {
+      activeDraftTargetRef.current = { userId: null, convId: null }
+      textRef.current = ''
+      Promise.resolve().then(() => {
+        if (!cancelled) setText('')
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+
+    const restored = getDraft(userId, 'chat', convId)
+    activeDraftTargetRef.current = { userId, convId }
+    textRef.current = restored
+
+    Promise.resolve().then(() => {
+      if (!cancelled) setText(restored)
+    })
+
+    return () => {
+      cancelled = true
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current)
+        draftTimerRef.current = null
+      }
+      if (
+        effectEpoch === getCacheEpoch() &&
+        activeDraftTargetRef.current.userId === userId &&
+        activeDraftTargetRef.current.convId === convId
+      ) {
+        setDraft(userId, 'chat', convId, textRef.current, { expectedEpoch: effectEpoch })
+      }
+    }
+  }, [currentUser?._id, conversation?._id])
+
+  // Guardar borrador con debounce mientras el usuario escribe (sin escribir en cada pulsacion)
+  useEffect(() => {
+    const userId = currentUser?._id || null
+    const convId = conversation?._id || null
+    if (!userId || !convId) return undefined
+    const debounceEpoch = getCacheEpoch()
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
+    draftTimerRef.current = setTimeout(() => {
+      draftTimerRef.current = null
+      if (
+        activeDraftTargetRef.current.userId === userId &&
+        activeDraftTargetRef.current.convId === convId
+      ) {
+        setDraft(userId, 'chat', convId, text, { expectedEpoch: debounceEpoch })
+      }
+    }, 350)
+    return () => {
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current)
+        draftTimerRef.current = null
+      }
+    }
+  }, [text, currentUser?._id, conversation?._id])
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
   const [showGroupInfo, setShowGroupInfo] = useState(false)
@@ -1040,6 +1119,12 @@ export default function ConversationView({
         reply_to_message_id: replyId
       })
       const created = res.data?.message
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current)
+        draftTimerRef.current = null
+      }
+      clearDraft(currentUser?._id, 'chat', conversation._id)
+      textRef.current = ''
       setText('')
       if (socket && isConnected && conversation?._id) {
         if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)

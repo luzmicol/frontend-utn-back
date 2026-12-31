@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Compass, Users } from 'lucide-react'
+import { ArrowUp, Compass, Users } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import { getPosts } from '../../services/postService'
 import {
   CACHE_TTL,
   SHARED_CACHE_KEYS,
   fetchWithCache,
+  getCacheEpoch,
   getCachedData,
   invalidateCache,
   setCachedData
@@ -53,12 +55,16 @@ function mergePostsUnique(existing, incoming) {
 
 const FEED_CACHE_KEY = SHARED_CACHE_KEYS.FEED_POSTS
 const FEED_VISIBILITY_COOLDOWN_MS = 10000
+const FEED_NEW_POSTS_CHECK_MS = 90000
 
 export default function FeedScreen() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { user: currentUser } = useAuth()
+  const currentUserId = currentUser?._id || null
   const initialCache = getCachedData(FEED_CACHE_KEY)?.data
   const [posts, setPosts] = useState(() => initialCache?.posts ?? [])
+  const [pendingNewPosts, setPendingNewPosts] = useState([])
   const [page, setPage] = useState(() => initialCache?.page ?? 1)
   const [hasMore, setHasMore] = useState(() => Boolean(initialCache?.hasMore))
   const [loading, setLoading] = useState(() => !initialCache)
@@ -68,6 +74,84 @@ export default function FeedScreen() {
   const [highlightedPostId, setHighlightedPostId] = useState(null)
   const refreshingRef = useRef(false)
   const lastFeedFetchRef = useRef(0)
+  const postsRef = useRef(posts)
+  const checkNewPostsRef = useRef(null)
+
+  useEffect(() => {
+    postsRef.current = posts
+  }, [posts])
+
+  // Aislamiento por usuario: descartar publicaciones pendientes al cambiar de cuenta
+  useEffect(() => {
+    Promise.resolve().then(() => setPendingNewPosts([]))
+  }, [currentUserId])
+
+  // Deteccion discreta de nuevas publicaciones disponibles sin reemplazar la lectura actual
+  useEffect(() => {
+    if (!currentUserId) {
+      checkNewPostsRef.current = null
+      return undefined
+    }
+    let isMounted = true
+    let inFlight = false
+    const sessionEpoch = getCacheEpoch()
+
+    async function checkNewPosts() {
+      if (
+        inFlight ||
+        refreshingRef.current ||
+        document.visibilityState !== 'visible' ||
+        postsRef.current.length === 0
+      ) {
+        return
+      }
+      inFlight = true
+      try {
+        const res = await getPosts({ page: 1, limit: 10, fresh: true })
+        if (!isMounted || sessionEpoch !== getCacheEpoch()) return
+        const latest = res.data?.posts ?? []
+        const existingIds = new Set(postsRef.current.map((p) => String(p._id)))
+        const freshOnly = latest.filter((p) => !existingIds.has(String(p._id)))
+        if (freshOnly.length > 0) {
+          setPendingNewPosts((prev) => mergePostsUnique(freshOnly, prev))
+        }
+      } catch {
+        // Silencioso: no interrumpir la lectura del Feed
+      } finally {
+        inFlight = false
+      }
+    }
+
+    checkNewPostsRef.current = checkNewPosts
+    const intervalId = setInterval(checkNewPosts, FEED_NEW_POSTS_CHECK_MS)
+    return () => {
+      isMounted = false
+      if (checkNewPostsRef.current === checkNewPosts) {
+        checkNewPostsRef.current = null
+      }
+      clearInterval(intervalId)
+    }
+  }, [currentUserId])
+
+  function handleApplyPendingNewPosts() {
+    if (pendingNewPosts.length === 0) return
+    const incoming = pendingNewPosts
+    setPendingNewPosts([])
+    setPosts((prev) => {
+      const merged = mergePostsUnique(incoming, prev)
+      setCachedData(
+        FEED_CACHE_KEY,
+        { posts: merged, page, hasMore },
+        CACHE_TTL.FEED
+      )
+      return merged
+    })
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, left: 0, behavior: prefersReduced ? 'auto' : 'smooth' })
+  }
 
   useEffect(() => {
     let isMounted = true
@@ -86,6 +170,7 @@ export default function FeedScreen() {
         const nextPosts = res.data?.posts ?? []
         const nextHasMore = Boolean(res.data?.pagination?.has_more)
         setPosts(nextPosts)
+        setPendingNewPosts([])
         setPage(1)
         setHasMore(nextHasMore)
         setCachedData(FEED_CACHE_KEY, { posts: nextPosts, hasMore: nextHasMore }, CACHE_TTL.FEED)
@@ -106,7 +191,13 @@ export default function FeedScreen() {
         !getCachedData(FEED_CACHE_KEY)?.isFresh &&
         Date.now() - lastFeedFetchRef.current >= FEED_VISIBILITY_COOLDOWN_MS
       ) {
-        handleRefreshFeed()
+        // Si el usuario esta leyendo mas abajo, no reemplazar el Feed: detectar nuevas y mostrar capsula
+        const scrollY = window.scrollY ?? window.pageYOffset ?? 0
+        if (scrollY > 120 && checkNewPostsRef.current) {
+          checkNewPostsRef.current()
+        } else {
+          handleRefreshFeed()
+        }
       }
     }
 
@@ -302,6 +393,23 @@ export default function FeedScreen() {
 
         {!loading && !error && posts.length > 0 && (
           <div className='feed-stream'>
+            {pendingNewPosts.length > 0 && (
+              <div className='feed-new-posts-wrap'>
+                <button
+                  type='button'
+                  className='feed-new-posts-pill'
+                  onClick={handleApplyPendingNewPosts}
+                >
+                  <ArrowUp size={14} strokeWidth={2.3} aria-hidden='true' />
+                  <span>
+                    {pendingNewPosts.length === 1
+                      ? '1 nueva publicación'
+                      : `${pendingNewPosts.length} nuevas publicaciones`}
+                  </span>
+                </button>
+              </div>
+            )}
+
             {posts.map((post, idx) => (
               <div
                 key={post._id}

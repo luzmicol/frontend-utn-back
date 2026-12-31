@@ -42,17 +42,23 @@
 
 .app-route-stage {
   /* backwards evita que transform permanezca aplicado al finalizar y rompa position: fixed en hijos */
-  animation: crystalPageEnter var(--duration-reveal, 260ms) var(--ease-crystal, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  animation: crystalPageEnter var(--duration-fast, 175ms) var(--ease-crystal, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 @keyframes crystalPageEnter {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-route-stage {
+    animation: none;
   }
 }
 

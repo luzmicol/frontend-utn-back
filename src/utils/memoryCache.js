@@ -24,6 +24,10 @@ const inFlightRequests = new Map()
 const cacheClearListeners = new Set()
 let cacheEpoch = 0
 
+export function getCacheEpoch() {
+  return cacheEpoch
+}
+
 export function onCacheClear(listener) {
   if (typeof listener !== 'function') return () => {}
   cacheClearListeners.add(listener)

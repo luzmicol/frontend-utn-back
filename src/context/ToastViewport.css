@@ -1,0 +1,105 @@
+.loop-toast-viewport {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(92vw, 440px);
+  pointer-events: none;
+}
+
+.loop-toast {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--crystal-surface-strong, var(--surface-elevated));
+  backdrop-filter: var(--crystal-blur, blur(20px) saturate(145%));
+  -webkit-backdrop-filter: var(--crystal-blur, blur(20px) saturate(145%));
+  border: 1px solid var(--crystal-border-strong, var(--border));
+  box-shadow: var(--crystal-highlight, none), var(--crystal-shadow, 0 12px 32px rgba(0, 0, 0, 0.36));
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 500;
+  animation: loopToastEnter var(--duration-fast, 175ms) var(--ease-crystal, ease-out) backwards;
+}
+
+.loop-toast--success {
+  border-color: var(--success-border);
+}
+
+.loop-toast--error {
+  border-color: var(--error-border);
+}
+
+.loop-toast__message {
+  line-height: 1.35;
+}
+
+.loop-toast__action {
+  border: 1px solid var(--crystal-active-border, var(--primary));
+  background: var(--crystal-active-bg, var(--primary-halo));
+  color: var(--primary-soft);
+  border-radius: var(--radius-pill);
+  padding: 4px 11px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, transform 110ms ease;
+}
+
+.loop-toast__action:active {
+  transform: scale(0.95);
+}
+
+.loop-toast__close {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.loop-toast__close:hover {
+  color: var(--text);
+  background: var(--crystal-surface-hover);
+}
+
+@keyframes loopToastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .loop-toast-viewport {
+    bottom: calc(var(--mobile-nav-height, 64px) + 14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loop-toast {
+    animation: none;
+  }
+}
